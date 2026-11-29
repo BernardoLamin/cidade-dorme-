@@ -6,14 +6,14 @@
 var CD = window.CD, S = CD.S, u = CD.u, esc = u.esc;
 
 var PERSONAGENS = [
-  { nome: 'Dona Cida', jeito: 'senhora fofoqueira e desconfiada, chama todo mundo de "meu filho" ou "minha filha"' },
-  { nome: 'Seu Tião', jeito: 'aposentado calmo e analítico, pensa em voz alta e gosta de lógica' },
-  { nome: 'Bia', jeito: 'jovem nervosa e exagerada, se assusta fácil e usa exclamações' },
-  { nome: 'Rafa', jeito: 'piadista debochado, faz graça até sob pressão' },
-  { nome: 'Zé Grilo', jeito: 'teimoso e acusador, escolhe um alvo e não larga' },
-  { nome: 'Marta', jeito: 'professora educada e observadora, aponta contradições' },
-  { nome: 'Juca', jeito: 'ansioso que fala demais e às vezes se enrola' },
-  { nome: 'Lena', jeito: 'fria e direta, frases curtíssimas' }
+  { nome: 'Dona Cida', av: 4, jeito: 'senhora fofoqueira e desconfiada, chama todo mundo de "meu filho" ou "minha filha"' },
+  { nome: 'Seu Tião', av: 2, jeito: 'aposentado calmo e analítico, pensa em voz alta e gosta de lógica' },
+  { nome: 'Bia', av: 1, jeito: 'jovem nervosa e exagerada, se assusta fácil e usa exclamações' },
+  { nome: 'Rafa', av: 7, jeito: 'piadista debochado, faz graça até sob pressão' },
+  { nome: 'Zé Grilo', av: 5, jeito: 'teimoso e acusador, escolhe um alvo e não larga' },
+  { nome: 'Marta', av: 6, jeito: 'professora educada e observadora, aponta contradições' },
+  { nome: 'Juca', av: 3, jeito: 'ansioso que fala demais e às vezes se enrola' },
+  { nome: 'Léo', av: 8, jeito: 'frio e direto, frases curtíssimas' }
 ];
 var NOME_PAPEL = { vilao: 'Assassino', medico: 'Médico', investigador: 'Investigador', inocente: 'Inocente', vingador: 'Vingador' };
 

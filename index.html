@@ -126,6 +126,10 @@ input.codigo{text-transform:uppercase;letter-spacing:4px}
 .chatform input:disabled::placeholder{color:#c9c3ea}
 .chatenviar{width:52px;height:48px;border-radius:14px;border:3px solid #0b0a17;background:#ffc22e;color:#15131f;display:grid;place-items:center;padding:0}
 .chatenviar:disabled{background:#8d88a8}
+.escav{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:6px}
+.escav button{padding:0;border:3px solid #0b0a17;border-radius:50%;background:#fbeed6;aspect-ratio:1;overflow:hidden;opacity:.55}
+.escav button[aria-pressed=true]{opacity:1;border-color:#ffc22e;box-shadow:0 0 0 3px #ffc22e}
+.escav img{width:100%;height:100%;object-fit:cover;object-position:50% 25%;display:block}
 .revela{opacity:0;visibility:hidden;transform:scale(.9)}
 .revela.mostra{opacity:1;visibility:visible;transform:none;transition:opacity .35s,transform .35s}
 .pulsa{animation:pulsa 1s infinite}

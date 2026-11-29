@@ -32,7 +32,7 @@ function encerrarRede() {
 }
 function falha(msg) {
   encerrarRede(); if (CD.IA) CD.IA.parar();
-  G = null; S.modo = 'local'; S.souHost = false; S.rede = false; S.erro = msg; S.tela = 'menu'; S.chat = []; S.chave = '';
+  G = null; S.avs = null; S.modo = 'local'; S.souHost = false; S.rede = false; S.erro = msg; S.tela = 'menu'; S.chat = []; S.chave = '';
   CD.render(true); renderChat();
 }
 var trava = null;
@@ -93,7 +93,7 @@ function entrarSala() {
     conn.on('open', function () {
       clearTimeout(timer);
       S.modo = 'cliente'; S.souHost = false; S.rede = true; S.chat = []; S.erro = ''; S.chave = '';
-      conn.send({ t: 'entrar', nome: S.nomeOnline, token: S.token });
+      conn.send({ t: 'entrar', nome: S.nomeOnline, token: S.token, av: S.meuAv });
       acordar();
     });
     conn.on('data', clienteMsg);
@@ -121,7 +121,30 @@ function novoG(rede) {
   return { rede: rede, codigo: '', fase: 'lobby', tela: 'lobby', slots: [], nA: 1, minutos: 2, vingador: true, eventos: true, g: null,
     prontos: {}, feitos: {}, invs: {}, juri: {}, pulados: {}, revelados: {}, chat: [], chatSeq: 0, seq: 0, virada: false, vingou: false, manha: [] };
 }
-function slotHost() { return { nome: S.nomeOnline || 'Você', token: S.token, local: true, online: true, bot: false }; }
+function slotHost() { return { nome: S.nomeOnline || 'Você', token: S.token, local: true, online: true, bot: false, av: S.meuAv }; }
+/* cada um fica com o rosto que escolheu. Pessoas têm prioridade; um agente cujo rosto foi escolhido por alguém
+   vira outro personagem com rosto livre (no lobby), para nome e rosto sempre combinarem. */
+function distribuirRostos() {
+  var usados = {}, lista = (CD.IA && CD.IA.PERSONAGENS) || [];
+  function livre() { for (var k = 1; k <= 8; k++) if (!usados[k]) return k; return 1; }
+  G.slots.forEach(function (s) {
+    if (s.bot) return;
+    var n = Number(s.av) || 0;
+    if (n < 1 || n > 8 || usados[n]) n = livre();
+    usados[n] = true; s.rosto = n;
+  });
+  G.slots.forEach(function (s) {
+    if (!s.bot) return;
+    if (usados[s.av] && G.fase === 'lobby') {
+      var nomes = G.slots.map(function (o) { return o.nome; });
+      for (var i = 0; i < lista.length; i++) {
+        if (!usados[lista[i].av] && nomes.indexOf(lista[i].nome) < 0) { s.nome = lista[i].nome; s.perfil = i; s.av = lista[i].av; break; }
+      }
+    }
+    var n = usados[s.av] ? livre() : s.av;
+    usados[n] = true; s.rosto = n;
+  });
+}
 function slotDaConn(conn) { for (var i = 0; i < G.slots.length; i++) if (G.slots[i].conn === conn) return i; return -1; }
 function hostMsg(conn, d) {
   if (!G || !d || typeof d !== 'object') return;
@@ -147,7 +170,7 @@ function hostEntrar(conn, d) {
     var b = ultimoBot(); if (b < 0) { negar(conn, 'A sala está cheia (8 jogadores).'); return; }
     G.slots.splice(b, 1);
   }
-  G.slots.push({ nome: nomeUnico(nome), token: token, conn: conn, peerId: conn.peer, online: true, bot: false, local: false });
+  G.slots.push({ nome: nomeUnico(nome), token: token, conn: conn, peerId: conn.peer, online: true, bot: false, local: false, av: Math.max(1, Math.min(8, Number(d.av) || 1)) });
   chatSistema('cidade', G.slots[G.slots.length - 1].nome + ' entrou na sala.');
   transmitir();
 }
@@ -165,13 +188,15 @@ function adicionarBot() {
   var usados = G.slots.map(function (s) { return s.nome; });
   var lista = (CD.IA && CD.IA.PERSONAGENS) || [{ nome: 'Agente' }];
   for (var i = 0; i < lista.length; i++) {
-    if (usados.indexOf(lista[i].nome) < 0) { G.slots.push({ nome: lista[i].nome, bot: true, online: true, perfil: i, mem: {} }); return; }
+    var rostos = G.slots.map(function (x) { return x.bot ? x.av : x.rosto || x.av; });
+    if (usados.indexOf(lista[i].nome) < 0 && rostos.indexOf(lista[i].av) < 0) { G.slots.push({ nome: lista[i].nome, bot: true, online: true, perfil: i, mem: {}, av: lista[i].av }); return; }
   }
 }
 function vivo(pid) { return !!(G.g && G.g.jogadores[pid] && G.g.jogadores[pid].vivo); }
 
 function transmitir() {
   if (!G) return;
+  distribuirRostos();
   G.seq++;
   for (var i = 0; i < G.slots.length; i++) {
     var s = G.slots[i];
@@ -241,6 +266,7 @@ function viewFor(pid) {
     offlinePend: pend.filter(function (i) { var s = G.slots[i]; return s && !s.bot && !s.local && !s.online; }).length,
     chave: [tela, msg, g ? g.noite : 0, g ? g.dia : 0, G.rev ? G.rev.id + ':' + (G.rev.vinganca ? 1 : 0) + ':' + G.rev.origem : ''].join('|'),
     codigo: G.codigo, rede: G.rede, hostNome: G.slots[0].nome,
+    avs: G.slots.map(function (s) { return s.rosto; }),
     lobby: G.slots.map(function (s) { return { nome: s.nome, online: !!(s.bot || s.local || s.online), bot: !!s.bot }; }),
     nA: G.nA, minutos: G.minutos, vingador: G.vingador, eventos: G.eventos,
     g: g ? sanitizar(pid) : null, rn: G.rn || null, rv: G.rv || null, rj: G.rj || null, rev: G.rev || null, pista: G.pista, carta: G.carta || null,
@@ -415,7 +441,7 @@ var ATUALIZA = { lobby: 1, aguarde: 1, espera: 1, acao: 1, voto: 1, juri: 1, vin
 function aplicarView(v) {
   var mudou = v.chave !== S.chave || v.tela !== S.tela;
   var vira = !mudou && v.tela === 'revelacao' && v.virada && !S.virada;
-  S.me = v.me; S.codigo = v.codigo || S.codigo; S.hostNome = v.hostNome; S.lobby = v.lobby; S.rede = v.rede;
+  S.me = v.me; S.avs = v.avs; S.codigo = v.codigo || S.codigo; S.hostNome = v.hostNome; S.lobby = v.lobby; S.rede = v.rede;
   S.nA = v.nA; S.minutos = v.minutos; S.vingador = v.vingador; S.eventos = v.eventos;
   S.g = v.g; S.rn = v.rn; S.rv = v.rv; S.rj = v.rj; S.rev = v.rev; S.pista = v.pista; S.carta = v.carta; S.inv = v.inv;
   S.vingou = v.vingou; S.total = v.total; S.resta = v.resta; S.esperando = v.esperando; S.offlinePend = v.offlinePend; S.aguardeMsg = v.aguardeMsg;
@@ -525,7 +551,7 @@ var MENU = {
   sair: function () {
     if (S.souHost && G && G.rede && G.slots.length > 1) G.slots.forEach(function (s, i) { if (!s.local && !s.bot) enviarPara(i, { t: 'erro', msg: 'O anfitrião encerrou a sala.' }); });
     encerrarRede(); if (CD.IA) CD.IA.parar();
-    G = null; S.modo = 'local'; S.souHost = false; S.rede = false; S.erro = ''; S.tela = 'menu'; S.chat = []; S.chave = ''; S.chatAberto = false;
+    G = null; S.avs = null; S.modo = 'local'; S.souHost = false; S.rede = false; S.erro = ''; S.tela = 'menu'; S.chat = []; S.chave = ''; S.chatAberto = false;
     CD.render(true); renderChat();
   },
   copiar: function (v, b) {

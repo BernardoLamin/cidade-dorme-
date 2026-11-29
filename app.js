@@ -45,7 +45,7 @@ try { var hm = /[#&]chave=([^&]+)/.exec(location.hash); if (hm) { gravarLS('iach
 var tokenSalvo = lerLS('token', '');
 if (!tokenSalvo) { tokenSalvo = Math.random().toString(36).slice(2) + Date.now().toString(36); gravarLS('token', tokenSalvo); }
 var salaUrl = ''; try { salaUrl = (new URLSearchParams(location.search).get('sala') || '').toUpperCase().slice(0, 4); } catch (e) {}
-var S = { tela: 'menu', modo: 'local', souHost: false, me: 0, lobby: [], esperando: [], chat: [], chatCanais: [], chatPode: {}, nomeOnline: lerLS('nome', ''), codigo: salaUrl, token: tokenSalvo, iaChave: lerLS('iachave', ''), nBots: 5, erro: '', n: 6, nA: 1, vingador: true, eventos: true, voz: false, nomes: ['', '', '', '', '', '', '', ''], minutos: 2, g: null, fase: null, fila: [], idx: 0, sel: undefined, virada: false };
+var S = { tela: 'menu', modo: 'local', souHost: false, me: 0, lobby: [], esperando: [], chat: [], chatCanais: [], chatPode: {}, nomeOnline: lerLS('nome', ''), meuAv: Number(lerLS('avatar', '1')) || 1, avs: null, codigo: salaUrl, token: tokenSalvo, iaChave: lerLS('iachave', ''), nBots: 5, erro: '', n: 6, nA: 1, vingador: true, eventos: true, voz: false, nomes: ['', '', '', '', '', '', '', ''], minutos: 2, g: null, fase: null, fila: [], idx: 0, sel: undefined, virada: false };
 var relogio = null, esperas = [], batimento = null;
 var calmo = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 function um() { return S.nA === 1; }
@@ -89,7 +89,7 @@ function somRevelacao() { if (J(S.rev.id).papel === 'vilao') Som.vitoria(); else
 function eraTexto(j) { return j.papel === 'vilao' ? (um() ? 'era o Assassino!' : 'era um Assassino!') : PAPEIS[j.papel].era; }
 
 function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
-function av(id, cls) { return '<img class="av ' + (cls || '') + '" src="' + A + 'avatar_' + (id + 1) + '.jpg" alt="">'; }
+function av(id, cls) { var n = (S.avs && S.avs[id]) || (id % 8) + 1; return '<img class="av ' + (cls || '') + '" src="' + A + 'avatar_' + n + '.jpg" alt="">'; }
 function J(id) { return S.g.jogadores[id]; }
 function atual() { return J(S.fila[S.idx]); }
 function temAlibi(id) { return S.g.alibis.indexOf(id) >= 0; }
@@ -213,7 +213,8 @@ var ACOES = {
   anoitecer: abrirNoite,
   denovo: comecar,
   trocar: function () { S.tela = 'inicio'; S.g = null; },
-  jogarLocal: function () { S.erro = ''; S.tela = 'inicio'; },
+  jogarLocal: function () { S.erro = ''; S.avs = null; S.tela = 'inicio'; },
+  escAv: function (v) { S.meuAv = Number(v) || 1; gravarLS('avatar', String(S.meuAv)); },
   menu: function () { S.erro = ''; S.tela = 'menu'; }
 };
 app.addEventListener('click', function (e) {
@@ -238,6 +239,9 @@ var TELAS = {
     return ['noite', cena('noite.jpg') + '<div class="corpo">' +
       '<div><h1 class="titulo" tabindex="-1">CIDADE DORME</h1><p style="margin-top:8px">Alguém entre vocês mata à noite. Descubra quem antes que seja tarde.</p></div>' +
       (S.erro ? '<p class="erro" role="alert">' + esc(S.erro) + '</p>' : '') +
+      '<div><p class="rotulo" style="margin-bottom:8px">Seu personagem</p><div class="escav">' + [1, 2, 3, 4, 5, 6, 7, 8].map(function (n) {
+        return '<button type="button" data-act="escAv" data-v="' + n + '" aria-pressed="' + (S.meuAv === n) + '" aria-label="Personagem ' + n + '"><img src="' + A + 'avatar_' + n + '.jpg" alt=""></button>';
+      }).join('') + '</div></div>' +
       '<label class="campo"><span class="rotulo">Seu nome</span><input type="text" maxlength="12" autocomplete="off" data-campo="nomeOnline" value="' + esc(S.nomeOnline) + '" placeholder="Como te chamam?"></label>' +
       btn('criarSala', 'Criar sala online') +
       '<div class="ou"><span>ou entre numa sala</span></div>' +
