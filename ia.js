@@ -38,10 +38,13 @@ function preencher(t, X, P) { return t.replace(/\{X\}/g, X || 'alguém').replace
 function entre(a, b) { return a + Math.random() * (b - a); }
 
 /* ---------------- cliente do Gemini ---------------- */
+var SERVIDOR = 'https://br-gentle-cell-bcimgw5n-gemini.compute.c-16.us-east-1.aws.neon.tech/';
+function chaveLocal() { return (S.iaChave || '').trim(); }
 var MODELOS = ['gemini-flash-latest', 'gemini-2.5-flash', 'gemini-2.5-flash-lite'];
 var Gem = { fila: [], ocupado: false, ultimo: 0, pausaAte: 0, modelo: 0, ok: 0 };
 function limparJson(t) { t = String(t || '').trim(); var a = t.indexOf('{'), b = t.lastIndexOf('}'); return a >= 0 && b > a ? t.slice(a, b + 1) : t; }
 function chamar(sistema, texto) {
+  if (!chaveLocal()) return chamarServidor(sistema, texto);
   var chave = (S.iaChave || '').trim(), modelo = MODELOS[Gem.modelo] || MODELOS[0];
   var corpo = { systemInstruction: { parts: [{ text: sistema }] }, contents: [{ role: 'user', parts: [{ text: texto }] }],
     generationConfig: { temperature: 1.0, maxOutputTokens: 300, responseMimeType: 'application/json' } };
@@ -66,10 +69,21 @@ function chamar(sistema, texto) {
     return JSON.parse(limparJson(txt));
   });
 }
+function chamarServidor(sistema, texto) {
+  var ctl = window.AbortController ? new AbortController() : null, t = setTimeout(function () { if (ctl) ctl.abort(); }, 25000);
+  return fetch(SERVIDOR, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ sistema: sistema, texto: texto }), signal: ctl ? ctl.signal : undefined })
+    .then(function (r) {
+      clearTimeout(t);
+      return r.json().catch(function () { return {}; }).then(function (j) {
+        if (!r.ok) { var e = new Error('http ' + r.status); e.status = r.status === 404 ? 502 : r.status; throw e; }
+        return j;
+      });
+    });
+}
 /* fila com intervalo (o plano gratuito aceita poucas chamadas por minuto); quem espera demais desiste e usa a fala pronta */
 function pedirIA(sistema, texto, prazo, urgente) {
   return new Promise(function (ok) {
-    if (!(S.iaChave || '').trim() || Date.now() < Gem.pausaAte || IA.status === 'chave') { ok(null); return; }
+    if (Date.now() < Gem.pausaAte || (IA.status === 'chave' && chaveLocal())) { ok(null); return; }
     var item = { s: sistema, t: texto, ok: ok, limite: Date.now() + (prazo || 30000) };
     if (urgente) Gem.fila.unshift(item); else Gem.fila.push(item);
     if (Gem.fila.length > 6) Gem.fila.shift().ok(null);
@@ -88,7 +102,7 @@ function proximaIA() {
   }, function (e) {
     Gem.ocupado = false;
     var st = e && e.status;
-    if (st === 404 && Gem.modelo < MODELOS.length - 1) { Gem.modelo++; Gem.fila.unshift(item); proximaIA(); return; }
+    if (st === 404 && chaveLocal() && Gem.modelo < MODELOS.length - 1) { Gem.modelo++; Gem.fila.unshift(item); proximaIA(); return; }
     if (st === 429) { Gem.pausaAte = Date.now() + 30000; definirStatus('limite'); }
     else if (st === 400 || st === 401 || st === 403) definirStatus('chave');
     else definirStatus('falha');
@@ -104,13 +118,12 @@ function definirStatus(s) {
 }
 function textoStatus() {
   var st = IA.status;
-  if (!(S.iaChave || '').trim()) return 'Sem chave: os agentes usam falas prontas.';
   if (st === 'ok') return '<b style="color:#5fe08a">Gemini ligado.</b> Os agentes pensam e conversam de verdade.';
-  if (st === 'chave') return '<b style="color:#ff7a7a">A chave não funcionou.</b> Confira se copiou inteira.';
+  if (st === 'chave') return chaveLocal() ? '<b style="color:#ff7a7a">A chave não funcionou.</b> Confira se copiou inteira.' : '<b style="color:#ff7a7a">A chave guardada no servidor foi recusada pelo Gemini.</b> Os agentes usam falas prontas.';
   if (st === 'limite') return 'O Gemini pediu uma pausa (limite do plano gratuito). Os agentes usam falas prontas por alguns segundos.';
   if (st === 'falha') return 'O Gemini não respondeu. Tente de novo; enquanto isso, falas prontas.';
   if (st === 'testando') return 'Testando a chave...';
-  return 'Chave salva neste celular. Toque em Testar para conferir.';
+  return chaveLocal() ? 'Usando a chave salva neste celular. Toque em Testar para conferir.' : 'IA ligada pela chave guardada no servidor do jogo. Toque em Testar para conferir.';
 }
 
 /* ---------------- memória e leitura da situação ---------------- */
@@ -344,9 +357,14 @@ IA.aoChat = function (m, api) {
   });
 };
 IA.testar = function () {
-  if (!(S.iaChave || '').trim()) { definirStatus(''); return; }
   IA.status = 'testando'; definirStatus('testando');
   Gem.pausaAte = 0; IA.status = 'testando';
+  if (!chaveLocal()) {
+    fetch(SERVIDOR + '?teste=1').then(function (r) { return r.json(); }).then(function (j) {
+      definirStatus(j.ok ? 'ok' : j.status === 429 ? 'limite' : j.status === 403 ? 'chave' : 'falha');
+    }, function () { definirStatus('falha'); });
+    return;
+  }
   chamar('Responda só com JSON.', 'Responda {"mensagem":"ok","suspeito":""}').then(function () { definirStatus('ok'); }, function (e) {
     var st = e && e.status;
     if (st === 404 && Gem.modelo < MODELOS.length - 1) { Gem.modelo++; IA.testar(); return; }
@@ -354,15 +372,9 @@ IA.testar = function () {
   });
 };
 IA.painel = function () {
-  var tem = !!(S.iaChave || '').trim();
   return '<div class="iabox"><p class="rotulo">Inteligência dos agentes</p>' +
-    (tem
-      ? '<p id="iaStatus" style="margin:6px 0 10px">' + textoStatus() + '</p><div class="linha">' + btn2('iaTestar', 'Testar') + btn2('iaApagar', 'Apagar chave') + '</div>'
-      : '<p style="margin:6px 0 10px">Para os agentes pensarem e conversarem com IA de verdade, cole uma chave gratuita do Gemini. Sem chave, eles usam falas prontas.</p>' +
-        '<label class="campo"><span class="rotulo">Chave do Gemini</span><input type="password" autocomplete="off" spellcheck="false" data-campo="iaChave" placeholder="Cole aqui a chave"></label>' +
-        '<p class="aviso" style="margin-top:8px">Pegue em <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a>. Ela fica salva só neste celular.</p>' +
-        '<div class="linha" style="margin-top:8px">' + btn2('iaTestar', 'Salvar e testar') + '</div>') +
-    '</div>';
+    '<p id="iaStatus" style="margin:6px 0 10px">' + textoStatus() + '</p>' +
+    '<div class="linha">' + btn2('iaTestar', 'Testar') + (chaveLocal() ? btn2('iaApagar', 'Usar a chave do servidor') : '') + '</div></div>';
 };
 function btn2(act, txt) { return '<button type="button" class="btn sec mini" data-act="' + act + '">' + esc(txt) + '</button>'; }
 })();
