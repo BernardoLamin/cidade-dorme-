@@ -980,7 +980,7 @@ function feedTV() {
   var lista = (S.chat || []).filter(function (m) { return m.canal === 'cidade' && !m.priv; }).slice(-9);
   el.innerHTML = (lista.length ? lista.map(function (m) {
     if (m.sis) return '<p class="tvmsg sis">' + esc(m.texto) + '</p>';
-    return '<div class="tvmsg">' + av(m.de) + '<div><b>' + esc(m.nome) + (m.bot ? ' <i class="' + (m.origem === 'ia' ? 'ia' : 'robo') + '">' + (m.origem === 'ia' ? 'IA' : 'robô') + '</i>' : '') + '</b><span>' + esc(m.texto) + '</span></div></div>';
+    return '<div class="tvmsg">' + (/suspeit|assassin|mentind|culpad|explica|saiu de casa|vulto|acus/i.test(m.texto) ? u.avE(m.de, '', 'desconfiado') : av(m.de)) + '<div><b>' + esc(m.nome) + (m.bot ? ' <i class="' + (m.origem === 'ia' ? 'ia' : 'robo') + '">' + (m.origem === 'ia' ? 'IA' : 'robô') + '</i>' : '') + '</b><span>' + esc(m.texto) + '</span></div></div>';
   }).join('') : '<p class="tvmsg sis">Ninguém falou ainda.</p>') +
     ((S.digitando || []).length ? '<p class="tvmsg sis digita">' + S.digitando.map(function (i) { return esc(nomeDe(i)); }).join(' e ') + ' digitando<i>.</i><i>.</i><i>.</i></p>' : '');
   el.scrollTop = el.scrollHeight;
