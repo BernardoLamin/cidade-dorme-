@@ -205,6 +205,11 @@ input.codigo{text-transform:uppercase;letter-spacing:4px}
 .cochbar[hidden]{display:none}
 .msg.coch{background:#3a2470;border-style:dashed}.msg.coch b{color:#e5c8ff}
 .msg b i.ia{background:#1f9a4c}.msg b i.robo{background:#6b6b7a}
+.digita{display:block;font-size:13px;font-weight:700;color:#5b5577;font-style:italic}
+.digita i{font-style:normal;animation:ponto 1.2s infinite}.digita i:nth-child(2){animation-delay:.2s}.digita i:nth-child(3){animation-delay:.4s}
+.msg.sis.digita{color:#c9c3ea;align-self:flex-start}
+@keyframes ponto{0%,60%,100%{opacity:.2}30%{opacity:1}}
+@media (prefers-reduced-motion:reduce){.digita i{animation:none}}
 </style>
 </head>
 <body class="noite">

@@ -388,7 +388,7 @@ function viewFor(pid) {
     nA: G.nA, minutos: G.minutos, vingador: G.vingador, eventos: G.eventos,
     g: g ? sanitizar(pid) : null, rn: G.rn || null, rv: G.rv || null, rj: G.rj || null, rev: G.rev || null, placar: G.tela === 'fim' ? G.placar || null : null, pista: G.pista, pista2: G.pista2, carta: G.carta || null,
     inv: G.invs[pid] || null, virada: G.virada, vingou: G.vingou, fila: G.fila || null,
-    total: G.total || 0, resta: restante(), mesa: G.tela === 'debate' ? mesaView() : null, mesaOn: G.mesaOn !== false, chatCanais: canaisVisiveis(pid), chatPode: podeEscrever(pid),
+    total: G.total || 0, resta: restante(), mesa: G.tela === 'debate' ? mesaView() : null, mesaOn: G.mesaOn !== false, digitando: Object.keys(G.digitando || {}).map(Number), chatCanais: canaisVisiveis(pid), chatPode: podeEscrever(pid),
     vozes: G.rede ? G.slots.map(function (s, i) { var p = s.local ? hostPeer : s.vozPeer; return s.voz && p && (s.local || s.online) ? { pid: i, peer: p } : null; }).filter(Boolean) : []
   };
 }
@@ -401,7 +401,7 @@ function comecarJogo() {
   G.fase = 'cartas'; G.tela = 'cartas';
   G.prontos = {}; G.feitos = {}; G.invs = {}; G.juri = {}; G.pulados = {}; G.revelados = {};
   G.rn = G.rv = G.rj = G.rev = null; G.pista = null; G.carta = null; G.fila = null; G.virada = false; G.vingou = false; G.manha = [];
-  G.chat = []; G.chatSeq = 0; G.mesa = null;
+  G.chat = []; G.chatSeq = 0; G.mesa = null; G.digitando = {};
   G.slots.forEach(function (s) { s.chatSig = ''; });
   if (CD.IA) CD.IA.novoJogo(api);
 }
@@ -663,7 +663,7 @@ function aplicarView(v) {
   S.g = v.g; S.rn = v.rn; S.rv = v.rv; S.rj = v.rj; S.rev = v.rev; S.pista = v.pista; S.pista2 = v.pista2; S.placar = v.placar; S.carta = v.carta; S.inv = v.inv;
   S.vingou = v.vingou; S.total = v.total; S.resta = v.resta; S.esperando = v.esperando; S.offlinePend = v.offlinePend; S.aguardeMsg = v.aguardeMsg;
   S.fase = v.fase; S.fila = v.tela === 'resultadoVoto' && v.fila ? v.fila : [v.me]; S.idx = 0;
-  S.chatCanais = v.chatCanais; S.chatPode = v.chatPode; S.chave = v.chave; S.mesa = v.mesa; S.mesaOn = v.mesaOn;
+  S.chatCanais = v.chatCanais; S.chatPode = v.chatPode; S.chave = v.chave; S.mesa = v.mesa; S.mesaOn = v.mesaOn; S.digitando = v.digitando || [];
   if (v.tela !== 'debate') S.mesaAlvo = null;
   if (CD.Mic) CD.Mic.sincronizar(v);
   var eu = S.g && S.g.jogadores[v.me];
@@ -777,7 +777,7 @@ function mesaHtml() {
   if (M.fala) {
     var f = M.fala, minha = f.pid === S.me;
     h += '<div class="falando' + (minha ? ' minha' : '') + '">' + av(f.pid, 'g') + '<div class="cresce1"><small>' + (minha ? 'Sua vez de falar' : 'Com a palavra') + '</small><b>' + esc(pessoaNome(f.pid)) + '</b>' +
-      '<div class="barra fina"><i id="falaBarra" style="width:' + Math.round(f.resta / FALA_S * 100) + '%"></i></div></div><span class="falaT" id="falaT" data-r="' + f.resta + '">' + f.resta + 's</span></div>';
+      (S.digitando && S.digitando.indexOf(f.pid) >= 0 ? '<span class="digita">digitando<i>.</i><i>.</i><i>.</i></span>' : '') + '<div class="barra fina"><i id="falaBarra" style="width:' + Math.round(f.resta / FALA_S * 100) + '%"></i></div></div><span class="falaT" id="falaT" data-r="' + f.resta + '">' + f.resta + 's</span></div>';
   } else h += '<div class="falando vazio"><div><small>Ninguém com a palavra</small><b>Peça a palavra e fale (voz ou chat)</b></div></div>';
   if (M.fila.length) h += '<p class="filaw">Na fila: ' + M.fila.map(function (i) { return '<span>' + esc(pessoaNome(i)) + '</span>'; }).join(' → ') + '</p>';
   if (euVivo) {
@@ -941,7 +941,8 @@ CD.rede = {
 };
 var api = {
   G: function () { return G; }, viewFor: viewFor, hostAcao: hostAcao, chatEnviar: chatEnviar, chatVisivel: chatVisivel,
-  podeEscrever: podeEscrever
+  podeEscrever: podeEscrever,
+  digitando: function (i, on) { if (!G) return; G.digitando = G.digitando || {}; if (!!G.digitando[i] === on) return; if (on) G.digitando[i] = true; else delete G.digitando[i]; transmitir(); }
 };
 CD.api = api;
 
@@ -1015,6 +1016,8 @@ function renderChat(forcar) {
     if (m.priv) return '<div class="msg coch' + (minha ? ' minha' : '') + '"><b>' + (minha ? 'Cochicho para ' + esc(m.paraNome) : 'Cochicho de ' + esc(m.nome)) + '</b><span>' + esc(m.texto) + '</span></div>';
     return '<div class="msg' + (minha ? ' minha' : '') + '">' + (minha ? '' : '<b>' + esc(m.nome) + (m.bot ? (m.origem === 'ia' ? ' <i class="ia" title="Resposta criada pelo Gemini">agente · IA</i>' : ' <i class="robo" title="Fala pronta, sem IA">agente · robô</i>') : '') + '</b>') + '<span>' + esc(m.texto) + '</span></div>';
   }).join('') : '<p class="msg sis">Nenhuma mensagem ainda.</p>';
+  var dig = (S.digitando || []).filter(function (i) { return i !== S.me && S.chatCanal === 'cidade'; });
+  if (dig.length) chat.msgs.innerHTML += '<p class="msg sis digita">' + dig.map(function (i) { return esc(nomeDe(i)); }).join(' e ') + (dig.length > 1 ? ' estão' : ' está') + ' digitando<i>.</i><i>.</i><i>.</i></p>';
   chat.msgs.scrollTop = chat.msgs.scrollHeight;
   var pode = S.chatPode && S.chatPode[S.chatCanal];
   chat.input.disabled = !pode; chat.form.querySelector('button').disabled = !pode;
