@@ -45,7 +45,7 @@
   /* papéis com ação opcional: podem passar a noite sem agir */
   function opcional(g, id) { var j = g.jogadores[id], p = j.papel; return !j.vivo || p === 'anjo' || p === 'policial'; }
   /* fantasma: quem morreu pode voltar UMA noite para acompanhar alguém; de manhã a cidade recebe o que ele viu, sem saber quem é */
-  function fantasmaPode(g, id) { var j = g.jogadores[id]; return !!j && !j.vivo && !(g.fantUsou || {})[id]; }
+  function fantasmaPode(g, id) { var j = g.jogadores[id]; return !g.semFant && !!j && !j.vivo && !(g.fantUsou || {})[id]; }
   /* eventos: a partir da 2a noite, 65% de chance; nunca o mesmo duas vezes seguidas */
   function iniciarNoite(g, rnd, comEventos, semSegredo) {
     rnd = rnd || Math.random;

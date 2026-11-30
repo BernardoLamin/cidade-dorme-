@@ -240,7 +240,7 @@ function clienteMsg(d) {
 
 /* ================= anfitrião ================= */
 function novoG(rede) {
-  return { rede: rede, codigo: '', fase: 'lobby', tela: 'lobby', slots: [], nA: 1, minutos: 3, mesaOn: false, revelar: true, vingador: true, eventos: true, g: null, mesa: null,
+  return { rede: rede, codigo: '', fase: 'lobby', tela: 'lobby', slots: [], nA: 1, minutos: 3, mesaOn: false, revelar: S.revelar !== false, vingador: S.vingador !== false, eventos: S.eventos !== false, ultimasOn: S.ultimasOn !== false, alibiOn: S.alibiOn !== false, fantOn: S.fantOn !== false, dueloOn: S.dueloOn !== false, g: null, mesa: null,
     prontos: {}, feitos: {}, invs: {}, juri: {}, pulados: {}, revelados: {}, chat: [], chatSeq: 0, seq: 0, virada: false, vingou: false, manha: [] };
 }
 function slotHost() { return { nome: S.nomeOnline || 'Você', token: S.token, local: true, online: true, bot: false, av: S.meuAv }; }
@@ -409,7 +409,7 @@ function viewFor(pid) {
     codigo: G.codigo, rede: G.rede, hostNome: G.slots[0].nome,
     avs: G.slots.map(function (s) { return s.rosto; }),
     lobby: G.slots.map(function (s) { return { nome: s.nome, online: !!(s.bot || s.local || s.online), bot: !!s.bot }; }),
-    nA: G.nA, minutos: G.minutos, vingador: G.vingador, eventos: G.eventos,
+    nA: G.nA, minutos: G.minutos, vingador: G.vingador, eventos: G.eventos, regras: u.REGRAS_PARTIDA.map(function (x) { return G[x[0]] !== false; }),
     g: g ? sanitizar(pid) : null, rn: G.rn || null, rv: G.rv || null, rj: G.rj || null, rev: G.rev || null, placar: G.tela === 'fim' ? G.placar || null : null, pista: G.pista, pista2: G.pista2, carta: G.carta || null, ultimas: G.tela === 'ultimas' ? G.ultimas : null, cena: G.tela === 'cena' ? G.cena : null,
     inv: G.invs[pid] || null, virada: G.virada, vingou: G.vingou, fila: G.fila || null,
     testemunho: G.testemunho && G.testemunho.quem === pid && G.tela !== 'fim' ? { alvo: G.testemunho.alvo, emCasa: G.testemunho.emCasa } : null,
@@ -422,7 +422,7 @@ function viewFor(pid) {
 function comecarJogo() {
   if (G.slots.length < 8) G.nA = 1;
   G.contado = false;
-  G.g = Motor.novoJogo(G.slots.map(function (s) { return s.nome; }), null, G.nA, G.vingador);
+  G.g = Motor.novoJogo(G.slots.map(function (s) { return s.nome; }), null, G.nA, G.vingador); G.g.semFant = G.fantOn === false;
   G.fase = 'cartas'; G.tela = 'cartas';
   G.prontos = {}; G.feitos = {}; G.invs = {}; G.juri = {}; G.pulados = {}; G.revelados = {};
   G.rn = G.rv = G.rj = G.rev = null; G.pista = null; G.carta = null; G.fila = null; G.virada = false; G.vingou = false; G.manha = [];
@@ -447,7 +447,7 @@ function rostoSlot(id) { return (G.slots[id] && G.slots[id].rosto) || (id % 8) +
 function abrirUltimas(id, origem) {
   var s = G.slots[id];
   G.ultimas = { id: id, origem: origem, texto: null, suspeito: null };
-  if (s && !s.bot && !s.local && !s.online) { revelar(id, origem); return; }
+  if (G.ultimasOn === false || (s && !s.bot && !s.local && !s.online)) { revelar(id, origem); return; }
   G.fase = 'publico'; G.tela = 'ultimas'; G.total = 20; G.inicio = Date.now();
   /* segue sozinho: 20 s sem recado, ou 7 s depois do recado */
   var marca = G.inicio;
@@ -459,10 +459,9 @@ function seguirUltimas() {
 }
 function montarManha() {
   var g = G.g; G.manha = [];
-  G.cena = G.rn && G.rn.eliminado != null && G.rev && G.rev.origem === 'noite' && Math.random() < 0.4 ? Motor.pistaCena(g, rostoSlot) : null;
-  if (G.cena) { G.manha.push('cena'); chatSistema('cidade', 'Cena do crime: ' + G.cena.txt.replace(/<[^>]+>/g, '') + ' Bate com: ' + G.cena.quem.map(nomeSlot).join(', ') + '.'); }
-  /* álibi só em parte dos dias e nunca junto com a pista da cena: senão a partida se resolve sozinha */
-  G.pista = !G.cena && Math.random() < 0.5 ? Motor.pista(g) : null; if (G.pista != null) G.manha.push('pista');
+  G.cena = null;
+  /* álibi só em parte dos dias: senão a partida se resolve sozinha */
+  G.pista = G.alibiOn !== false && Math.random() < 0.5 ? Motor.pista(g) : null; if (G.pista != null) G.manha.push('pista');
   G.pista2 = null;
   if (g.evento === 'carta') { G.carta = Motor.cartaAnonima(g); if (!G.carta) g.evento = null; }
   G.testemunho = null;
@@ -472,7 +471,7 @@ function montarManha() {
 }
 function avancarManha() { var t = G.manha.shift(); if (t) { G.tela = t; G.fase = 'publico'; } else abrirDebate(); }
 function abrirDebate() {
-  G.g.duelo = Motor.duelo(G.g);
+  G.g.duelo = G.dueloOn !== false && Motor.duelo(G.g);
   if (G.g.duelo) chatSistema('cidade', 'Duelo final: restam 3. Um deles mata. A votação de hoje é aberta e decide a partida.');
   G.total = Math.round(G.minutos * 60 * (G.g.evento === 'tempestade' ? 0.5 : G.g.evento === 'festa' ? 1.5 : 1)); G.inicio = Date.now();
   G.fase = 'publico'; G.tela = 'debate';
@@ -527,7 +526,7 @@ function hostAcao(pid, act, v, sel) {
   switch (act) {
     case 'nA': if (G.fase === 'lobby') G.nA = Number(v) === 2 && G.slots.length >= 8 ? 2 : 1; break;
     case 'min': if (G.fase === 'lobby') G.minutos = [1, 2, 3, 4, 5].indexOf(Number(v)) >= 0 ? Number(v) : 3; break;
-    case 'tog': if (G.fase === 'lobby' && (v === 'vingador' || v === 'eventos' || v === 'revelar')) G[v] = !G[v]; break;
+    case 'tog': if (G.fase === 'lobby' && u.REGRAS_PARTIDA.some(function (x) { return x[0] === v; })) { G[v] = G[v] === false; u.salvarRegras(G); } break;
     case 'addBot': if (G.fase === 'lobby' && G.slots.length < MAX) adicionarBot(); break;
     case 'rmBot': if (G.fase === 'lobby') { var b = ultimoBot(); if (b > 0) G.slots.splice(b, 1); } break;
     case 'comecar': if (G.fase === 'lobby' && G.slots.length >= MIN) comecarJogo(); else ok = false; break;
@@ -766,6 +765,7 @@ function aplicarView(v) {
   var vira = !mudou && v.tela === 'revelacao' && v.virada && !S.virada;
   S.me = v.me; S.avs = v.avs; S.codigo = v.codigo || S.codigo; S.hostNome = v.hostNome; S.lobby = v.lobby; S.rede = v.rede;
   S.nA = v.nA; S.minutos = v.minutos; S.vingador = v.vingador; S.eventos = v.eventos;
+  if (v.regras) u.REGRAS_PARTIDA.forEach(function (x, k) { S[x[0]] = v.regras[k]; });
   S.g = v.g; S.ultimas = v.ultimas || null; S.cena = v.cena || null; S.rn = v.rn; S.rv = v.rv; S.rj = v.rj; S.rev = v.rev; S.pista = v.pista; S.pista2 = v.pista2; S.placar = v.placar; S.carta = v.carta; S.inv = v.inv;
   S.vingou = v.vingou; S.total = v.total; S.resta = v.resta; S.esperando = v.esperando; S.offlinePend = v.offlinePend; S.aguardeMsg = v.aguardeMsg;
   S.fase = v.fase; S.fila = v.tela === 'resultadoVoto' && v.fila ? v.fila : [v.me]; S.idx = 0;
@@ -841,9 +841,7 @@ T.lobby = function () {
     ia +
     grupo('Assassinos', seg('nA', 1, S.nA, '1', !host) + seg('nA', 2, S.nA, '2 (só com 8)', !host || n < 8)) +
     grupo('Tempo de debate', seg('min', 2, S.minutos, '2 min', !host) + seg('min', 3, S.minutos, '3 min', !host) + seg('min', 4, S.minutos, '4 min', !host) + seg('min', 5, S.minutos, '5 min', !host)) +
-    grupo('Extras', '<button type="button" class="seg" data-act="tog" data-v="vingador" aria-pressed="' + S.vingador + '"' + (host ? '' : ' disabled') + '>Papéis extras</button>' +
-      '<button type="button" class="seg" data-act="tog" data-v="revelar" aria-pressed="' + (S.revelar !== false) + '"' + (host ? '' : ' disabled') + '>Revelar carta de quem morre</button>' +
-      '<button type="button" class="seg" data-act="tog" data-v="eventos" aria-pressed="' + S.eventos + '"' + (host ? '' : ' disabled') + '>Eventos</button>') +
+    u.regrasPartidaHtml(host) +
     '<p class="aviso">' + (n >= MIN ? 'Nesta partida: ' + resumo : 'Faltam ' + (MIN - n) + ' jogadores para começar (mínimo ' + MIN + ').') + '</p>' +
     '<div class="cresce"></div>' +
     (host ? '<button type="button" class="btn" data-act="comecar"' + (n < MIN ? ' disabled' : '') + '>Começar com ' + n + ' jogadores</button>' : '') +

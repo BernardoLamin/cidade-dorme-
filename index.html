@@ -352,6 +352,15 @@ body.tv #app > .corpo:first-child{padding-top:4vh !important}
 .dcard div{display:flex;flex-direction:column;min-width:0}
 .dcard b{font-size:14px}.dcard span{font-weight:800;font-size:15px}.dcard small{font-size:12px;color:#4a4458;line-height:1.2}
 @media (prefers-reduced-motion: reduce){.duelotxt{animation:none}}
+.rpmenu{width:100%;border:3px solid #0b0a17;border-radius:16px;background:#fbeed6;color:#15131f;overflow:hidden;box-shadow:0 5px 0 #0b0a17}
+.rpbtn{width:100%;display:flex;align-items:center;gap:10px;padding:14px 16px;background:none;border:0;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.rpbtn span{font-weight:900;font-size:18px}.rpbtn small{flex:1;color:#5a5468;font-weight:700;font-size:13px}.rpbtn b{font-size:20px}
+.rplista{display:flex;flex-direction:column;border-top:2px solid #0b0a17}
+.rpitem{display:flex;align-items:center;gap:12px;padding:10px 16px;background:none;border:0;border-bottom:1px solid #d8cbb0;color:inherit;font:inherit;text-align:left;cursor:pointer;min-height:56px}
+.rpitem:last-child{border-bottom:0}.rpitem:disabled{opacity:.6;cursor:default}
+.rpcheck{width:28px;height:28px;flex:none;border:3px solid #0b0a17;border-radius:8px;display:grid;place-items:center;font-weight:900;font-size:18px;background:#fff;color:#fff}
+.rpitem[aria-checked="true"] .rpcheck{background:#146b34}
+.rptxt{display:flex;flex-direction:column}.rptxt b{font-size:16px}.rptxt small{font-size:13px;color:#5a5468}
 </style>
 </head>
 <body class="noite">

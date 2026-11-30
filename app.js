@@ -61,10 +61,32 @@ try { var hm = /[#&]chave=([^&]+)/.exec(location.hash); if (hm) { gravarLS('iach
 var tokenSalvo = lerLS('token', '');
 if (!tokenSalvo) { tokenSalvo = Math.random().toString(36).slice(2) + Date.now().toString(36); gravarLS('token', tokenSalvo); }
 var salaUrl = ''; try { salaUrl = (new URLSearchParams(location.search).get('sala') || '').toUpperCase().slice(0, 4); } catch (e) {}
-var S = { tela: 'menu', modo: 'local', souHost: false, me: 0, lobby: [], esperando: [], chat: [], chatCanais: [], chatPode: {}, nomeOnline: lerLS('nome', ''), meuAv: Number(lerLS('avatar', '1')) || 1, avs: null, codigo: salaUrl, token: tokenSalvo, iaChave: lerLS('iachave', ''), nBots: 5, erro: '', n: 6, nA: 1, vingador: true, eventos: true, revelar: true, voz: false, nomes: ['', '', '', '', '', '', '', ''], minutos: 2, g: null, fase: null, fila: [], idx: 0, sel: undefined, virada: false };
+var S = { tela: 'menu', modo: 'local', souHost: false, me: 0, lobby: [], esperando: [], chat: [], chatCanais: [], chatPode: {}, nomeOnline: lerLS('nome', ''), meuAv: Number(lerLS('avatar', '1')) || 1, avs: null, codigo: salaUrl, token: tokenSalvo, iaChave: lerLS('iachave', ''), nBots: 5, erro: '', n: 6, nA: 1, vingador: true, eventos: true, revelar: true, ultimasOn: true, alibiOn: true, fantOn: true, dueloOn: true, voz: false, nomes: ['', '', '', '', '', '', '', ''], minutos: 2, g: null, fase: null, fila: [], idx: 0, sel: undefined, virada: false };
 var relogio = null, esperas = [], batimento = null;
 var calmo = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 function um() { return S.nA === 1; }
+/* regras da partida: o que entra ou não (lembradas neste aparelho) */
+var REGRAS_PARTIDA = [
+  ['vingador', 'Papéis extras', 'Vingador, anjo, policial ou bobo, sorteados'],
+  ['eventos', 'Eventos', 'Apagão, tempestade, nave... a partir da 2ª noite'],
+  ['revelar', 'Revelar a carta', 'Mostra o papel de quem morre'],
+  ['ultimasOn', 'Últimas palavras', 'Quem sai deixa um recado para a cidade'],
+  ['alibiOn', 'Álibis', 'Às vezes a cidade inocenta alguém'],
+  ['fantOn', 'Fantasmas', 'Quem morreu volta uma noite para espiar'],
+  ['dueloOn', 'Duelo final', 'Com 3 vivos, voto aberto e muita tensão']
+];
+(function () { try { var r = JSON.parse(lerLS('regras', '') || '{}'); REGRAS_PARTIDA.forEach(function (x) { if (typeof r[x[0]] === 'boolean') S[x[0]] = r[x[0]]; }); } catch (e) {} })();
+function salvarRegras(o) { var r = {}; REGRAS_PARTIDA.forEach(function (x) { r[x[0]] = o[x[0]] !== false; }); gravarLS('regras', JSON.stringify(r)); }
+function regrasPartidaHtml(pode) {
+  var on = REGRAS_PARTIDA.filter(function (x) { return S[x[0]] !== false; }).length, narra = lerLS('narra', '1') === '1';
+  function item(act, v, ligado, nome, desc, travado) {
+    return '<button type="button" class="rpitem" role="switch" aria-checked="' + ligado + '" data-act="' + act + '" data-v="' + v + '"' + (travado ? ' disabled' : '') + '><span class="rpcheck" aria-hidden="true">' + (ligado ? '✓' : '') + '</span><span class="rptxt"><b>' + nome + '</b><small>' + desc + '</small></span></button>';
+  }
+  var h = '<div class="rpmenu"><button type="button" class="rpbtn" data-act="rpAbrir" aria-expanded="' + !!S.rpAberto + '"><span>Regras da partida</span><small>' + on + ' de ' + REGRAS_PARTIDA.length + ' ligadas' + (pode ? '' : ' · quem criou a sala escolhe') + '</small><b aria-hidden="true">' + (S.rpAberto ? '▴' : '▾') + '</b></button>';
+  if (S.rpAberto) h += '<div class="rplista">' + REGRAS_PARTIDA.map(function (x) { return item('tog', x[0], S[x[0]] !== false, x[1], x[2], !pode); }).join('') +
+    item('togNarra', '', narra, 'Narração neste aparelho', 'Voz do narrador (só um aparelho por sala narra)', false) + '</div>';
+  return h + '</div>';
+}
 function online() { return S.modo !== 'local'; }
 
 /* ---------- som (sintetizado, sem arquivos) ---------- */
@@ -278,20 +300,19 @@ function opcoes(lista) {
 /* ---------- fluxo ---------- */
 function comecar() {
   var nomes = S.nomes.slice(0, S.n).map(function (x, i) { return x.trim() || 'Jogador ' + (i + 1); });
-  S.g = Motor.novoJogo(nomes, null, S.nA, S.vingador); S.vingou = false; S.sel = undefined;
+  S.g = Motor.novoJogo(nomes, null, S.nA, S.vingador); S.g.semFant = S.fantOn === false; S.vingou = false; S.sel = undefined;
   S.fase = 'revelar'; S.fila = S.g.jogadores.map(function (j) { return j.id; }); S.idx = 0; S.tela = 'passar';
 }
 function abrirNoite() {
   Motor.iniciarNoite(S.g, null, S.eventos, true);
   S.fase = 'noite'; S.fila = Motor.vivos(S.g).map(function (j) { return j.id; }).concat(S.g.jogadores.filter(function (j) { return Motor.fantasmaPode(S.g, j.id); }).map(function (j) { return j.id; })); S.idx = 0; S.tela = 'noiteIntro';
 }
-function abrirDebate() { S.g.duelo = Motor.duelo(S.g); S.total = S.resta = Math.round(S.minutos * 60 * (S.g.evento === 'tempestade' ? 0.5 : S.g.evento === 'festa' ? 1.5 : 1)); S.tela = 'debate'; }
+function abrirDebate() { S.g.duelo = S.dueloOn !== false && Motor.duelo(S.g); S.total = S.resta = Math.round(S.minutos * 60 * (S.g.evento === 'tempestade' ? 0.5 : S.g.evento === 'festa' ? 1.5 : 1)); S.tela = 'debate'; }
 function vingancaPendente() { return J(S.rev.id).papel === 'vingador' && !S.vingou && Motor.vivos(S.g).length > 0; }
 function montarManha() {
   var g = S.g; S.manha = [];
-  S.cena = S.rn && S.rn.eliminado != null && Math.random() < 0.4 ? Motor.pistaCena(g, rostoDe) : null; if (S.cena) S.manha.push('cena');
-  /* álibi só em parte dos dias e nunca junto com a pista da cena: senão a partida se resolve sozinha */
-  S.pista = !S.cena && Math.random() < 0.5 ? Motor.pista(g) : null; if (S.pista != null) S.manha.push('pista');
+  /* álibi só em parte dos dias: senão a partida se resolve sozinha */
+  S.pista = S.alibiOn !== false && Math.random() < 0.5 ? Motor.pista(g) : null; if (S.pista != null) S.manha.push('pista');
   S.pista2 = null;
   if (g.evento === 'carta') { S.carta = Motor.cartaAnonima(g); if (!S.carta) g.evento = null; }
   if (g.evento && SO_NOITE.indexOf(g.evento) < 0) S.manha.push('evento');
@@ -308,7 +329,7 @@ function proximo() {
   else { S.rj = Motor.julgar(S.g, S.rv.acusado, S.juri, S.g.evento === 'furia'); S.tela = 'veredito'; }
 }
 /* últimas palavras: quem sai tem alguns segundos para falar (no celular único, em voz alta) */
-function abrirUltimas(id, origem) { S.ultimas = { id: id, origem: origem }; S.total = S.resta = 15; S.tela = 'ultimas'; }
+function abrirUltimas(id, origem) { if (S.ultimasOn === false) { revelarLocal(id, origem); return; } S.ultimas = { id: id, origem: origem }; S.total = S.resta = 15; S.tela = 'ultimas'; }
 /* com 'revelar carta' desligado, pula a revelação: a carta só aparece no fim */
 function revelarLocal(id, origem, vinganca) {
   S.rev = { id: id, origem: origem, vinganca: !!vinganca }; S.virada = false; S.tela = 'revelacao';
@@ -354,7 +375,7 @@ var ACOES = {
   vingar: function () { var alvo = S.sel; Motor.vingar(S.g, alvo); S.sel = undefined; revelarLocal(alvo, S.rev.origem, true); },
   aposPista: avancarManha,
   aposEvento: avancarManha,
-  tog: function (v) { S[v] = !S[v]; },
+  tog: function (v) { S[v] = S[v] === false; salvarRegras(S); },
   irVotar: function () { S.fase = 'voto'; S.fila = Motor.vivos(S.g).filter(function (j) { return Motor.podeVotar(S.g, j.id); }).map(function (j) { return j.id; }); S.idx = 0; S.tela = 'passar'; },
   defesa: function () { S.total = S.resta = 20; S.tela = 'defesa'; },
   irJulgar: function () {
@@ -380,6 +401,8 @@ app.addEventListener('click', function (e) {
   if (b.dataset.act === 'som') { Som.ligado = !Som.ligado; Som.init(); if (!Som.ligado) Voz.calar(); trilhaDaTela(); b.outerHTML = botaoSom(); var vv = app.querySelector('video'); if (vv) vv.muted = !Som.ligado || !vv.hasAttribute('data-som'); return; }
   Som.init(); Voz.ligar();
   if (b.dataset.act === 'regras') { abrirRegras(); return; }
+  if (b.dataset.act === 'rpAbrir') { S.rpAberto = !S.rpAberto; render(false); return; }
+  if (b.dataset.act === 'togNarra') { gravarLS('narra', lerLS('narra', '1') === '1' ? '0' : '1'); if (lerLS('narra', '1') !== '1') Voz.calar(); render(false); return; }
   if (b.dataset.act === 'pedirSair') { pedirSair(); return; }
   if (CD.interceptar && CD.interceptar(b.dataset.act, b)) return;
   var antes = S.tela;
@@ -426,8 +449,7 @@ var TELAS = {
       '<div class="nomes">' + campos + '</div>' +
       grupo('Assassinos', seg('nA', 1, S.nA, '1') + seg('nA', 2, S.nA, '2 (só com 8)').replace('<button', S.n < 8 ? '<button disabled' : '<button')) +
       grupo('Tempo de debate', seg('min', 1, S.minutos, '1 min') + seg('min', 2, S.minutos, '2 min') + seg('min', 3, S.minutos, '3 min')) +
-      grupo('Extras', tog('vingador', 'Papéis extras') + tog('eventos', 'Eventos')) +
-      grupo('Quando alguém morre', tog('revelar', 'Revelar a carta')) +
+      regrasPartidaHtml(true) +
       '<p class="aviso">Nesta partida: ' + (um() ? '1 assassino' : '2 assassinos') + ', 1 médico, 1 investigador' + (nx ? ', ' + nx + (nx > 1 ? ' papéis surpresa' : ' papel surpresa') + ' (vingador, anjo, policial ou bobo)' : '') + ' e ' + (S.n - 2 - S.nA - nx) + ' inocentes.' + (S.eventos ? ' A partir da segunda noite, eventos podem mudar as regras.' : '') + '</p>' +
       '<div class="cresce"></div>' + btn('comecar', 'Sortear os papéis') + btn('menu', 'Voltar', 'sec') + '</div>'];
   },
@@ -932,7 +954,7 @@ var CD = window.CD = {
   S: S, render: render, TELAS: TELAS, ACOES: ACOES, AO_ENTRAR: AO_ENTRAR, SEM_SOM: SEM_SOM, Som: Som,
   PAPEIS: PAPEIS, EVENTOS: EVENTOS, NARRA_NOITE: NARRA_NOITE, NARRA_PISTA: NARRA_PISTA,
   u: { esc: esc, av: av, cena: cena, video: video, btn: btn, J: J, depois: depois, coracao: coracao, pararCoracao: pararCoracao,
-    mostrar: mostrar, texto: texto, avE: avE, rotDia: rotDia, avisoDuelo: avisoDuelo, venceu: venceu, festaCena: festaCena, vibrar: vibrar, somRevelacao: somRevelacao, eraTexto: eraTexto, lerLS: lerLS, gravarLS: gravarLS, online: online, um: um, limpar: limpar }
+    mostrar: mostrar, texto: texto, avE: avE, regrasPartidaHtml: regrasPartidaHtml, salvarRegras: salvarRegras, REGRAS_PARTIDA: REGRAS_PARTIDA, rotDia: rotDia, avisoDuelo: avisoDuelo, venceu: venceu, festaCena: festaCena, vibrar: vibrar, somRevelacao: somRevelacao, eraTexto: eraTexto, lerLS: lerLS, gravarLS: gravarLS, online: online, um: um, limpar: limpar }
 };
 window.__S = S;
 /* guarda as imagens já carregadas na memória: a carta não pisca em branco ao virar nem ao trocar de tela */
