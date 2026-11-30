@@ -379,6 +379,43 @@ body.tv #app > .corpo:first-child{padding-top:4vh !important}
 .caderno i{font-style:normal;font-weight:800}.r-assassino{color:#ff5a4f}.r-naoassassino,.r-ficou{color:#5fe08a}.r-saiu{color:#ffc22e}
 .invbox{width:100%;display:flex;flex-direction:column;gap:8px;margin:8px 0}
 .invbox .caderno{background:#fff;color:#15131f}.invbox .caderno b{color:#1f6fb3}.invbox .r-ficou,.invbox .r-naoassassino{color:#146b34}.invbox .r-saiu{color:#946c00}
+/* cenas animadas em código */
+.fx i{position:absolute;pointer-events:none}
+.fx-anjo .camada,.fx-policia .camada,.fx-cruz .camada{filter:brightness(.75)}
+.fx-anjo .coluna{left:38%;width:24%;top:-10%;bottom:0;background:linear-gradient(90deg,transparent,rgba(255,226,140,.55) 35%,rgba(255,248,214,.85) 50%,rgba(255,226,140,.55) 65%,transparent);filter:blur(6px);animation:coluna 2.4s ease-in-out infinite;mix-blend-mode:screen}
+.fx-anjo .halo{left:50%;bottom:-30%;width:70%;height:70%;transform:translateX(-50%);background:radial-gradient(circle,rgba(255,220,120,.75),transparent 65%);animation:brilho 2.4s ease-in-out infinite;mix-blend-mode:screen}
+.fx-anjo .pena{top:-10%;width:10px;height:16px;border-radius:60% 60% 50% 50%;background:#fffdf2;box-shadow:0 0 6px #fff4c2;animation:pena linear infinite}
+.fx-anjo .faisca{bottom:0;width:4px;height:4px;border-radius:50%;background:#fff6c8;box-shadow:0 0 8px #ffd34d;animation:faisca 3s ease-out infinite}
+@keyframes coluna{50%{opacity:.6;transform:scaleX(1.12)}}
+@keyframes pena{0%{transform:translate(0,0) rotate(0)}50%{transform:translate(18px,55%) rotate(120deg)}100%{transform:translate(-10px,260%) rotate(260deg);opacity:0}}
+@keyframes faisca{0%{transform:translateY(0);opacity:1}100%{transform:translateY(-220%);opacity:0}}
+.fx-policia .sirene{inset:0;mix-blend-mode:screen}
+.fx-policia .s1{background:radial-gradient(ellipse at 20% 40%,rgba(255,40,40,.65),transparent 55%);animation:sirene 1s steps(1) infinite}
+.fx-policia .s2{background:radial-gradient(ellipse at 80% 40%,rgba(40,110,255,.65),transparent 55%);animation:sirene 1s steps(1) infinite .5s}
+.fx-policia .holofote{left:20%;top:-20%;width:60%;height:140%;background:conic-gradient(from 165deg at 50% 0%,transparent 0deg,rgba(220,240,255,.45) 15deg,transparent 30deg);transform-origin:50% 0;animation:holofote 3.5s ease-in-out infinite alternate;mix-blend-mode:screen}
+.fx-policia .grade{left:44%;bottom:6%;width:12%;height:34%;border:3px solid rgba(110,190,255,.9);border-radius:6px;background:repeating-linear-gradient(90deg,rgba(110,190,255,.85) 0 3px,transparent 3px 14px);box-shadow:0 0 18px rgba(110,190,255,.8);animation:grade 3.5s ease-in-out infinite alternate}
+@keyframes sirene{50%{opacity:0}}
+@keyframes holofote{from{transform:rotate(-14deg)}to{transform:rotate(14deg)}}
+@keyframes grade{0%,40%{transform:scaleY(0);transform-origin:bottom;opacity:0}60%,100%{transform:scaleY(1);transform-origin:bottom;opacity:1}}
+.fx-duelo .camada{filter:brightness(.55) saturate(.6)}
+.fx-duelo .ceu{inset:0;background:linear-gradient(180deg,rgba(190,20,30,.55),rgba(90,0,15,.35))}
+.fx-duelo .foco{top:-10%;width:30%;height:125%;background:linear-gradient(180deg,rgba(255,240,200,.55),rgba(255,240,200,0));clip-path:polygon(42% 0,58% 0,100% 100%,0 100%);mix-blend-mode:screen;animation:foco 2.2s ease-in-out infinite}
+.fx-duelo .f1{left:2%;animation-delay:0s}.fx-duelo .f2{left:35%;animation-delay:.7s}.fx-duelo .f3{left:68%;animation-delay:1.4s}
+@keyframes foco{0%,100%{opacity:.9}45%{opacity:.25}55%{opacity:.8}}
+.fx-viloes .camada{filter:brightness(.4) saturate(.5)}
+.fx-viloes .ceu{inset:0;background:radial-gradient(circle at 50% 30%,rgba(200,0,20,.45),rgba(30,0,5,.6) 70%);mix-blend-mode:multiply}
+.fx-viloes .lua{left:50%;top:8%;width:28%;aspect-ratio:1;transform:translateX(-50%);border-radius:50%;background:radial-gradient(circle at 40% 40%,#ff5a4f,#9b0f18 70%);box-shadow:0 0 60px 20px rgba(255,40,40,.45);animation:brilho 4s ease-in-out infinite}
+.fx-viloes .sombra{bottom:-4%;width:24%;max-width:150px;animation:sobe 3s ease-out forwards;filter:drop-shadow(0 0 6px rgba(255,40,40,.9)) drop-shadow(0 0 14px rgba(255,0,0,.5))}.fx-viloes .sombra svg{width:100%;display:block}
+.fx-viloes .s1{left:24%}.fx-viloes .s2{left:52%;animation-delay:.4s;transform:translateY(100%)}
+.fx-viloes .neblina{left:-50%;right:-50%;bottom:-10%;height:45%;background:radial-gradient(ellipse at 40% 70%,rgba(120,0,10,.45),transparent 60%);animation:neblina 30s linear infinite alternate}
+@keyframes sobe{from{transform:translateY(100%)}to{transform:translateY(0)}}
+.fx-cruz .feixe{top:-10%;width:60%;height:130%;mix-blend-mode:screen;background:conic-gradient(from 180deg at 50% 0%,transparent 0deg,rgba(255,250,210,.5) 10deg,transparent 22deg)}
+.fx-cruz .e{left:-12%;transform-origin:50% 0;animation:feixeE 2.6s ease-out forwards}.fx-cruz .d{right:-12%;transform-origin:50% 0;animation:feixeD 2.6s ease-out forwards}
+.fx-cruz .achado{left:50%;top:55%;width:90px;height:90px;transform:translate(-50%,-50%) scale(0);border-radius:50%;background:radial-gradient(circle,#fff,rgba(255,255,255,0) 70%);animation:achado 1.2s 2.2s ease-out forwards}
+@keyframes feixeE{from{transform:rotate(40deg)}to{transform:rotate(-24deg)}}
+@keyframes feixeD{from{transform:rotate(-40deg)}to{transform:rotate(24deg)}}
+@keyframes achado{60%{transform:translate(-50%,-50%) scale(1.6)}100%{transform:translate(-50%,-50%) scale(1)}}
+@media (prefers-reduced-motion:reduce){.fx i{animation:none!important}.fx-anjo .pena,.fx-anjo .faisca{display:none}.fx-viloes .sombra{transform:none}.fx-cruz .achado{transform:translate(-50%,-50%) scale(1)}}
 </style>
 </head>
 <body class="noite">

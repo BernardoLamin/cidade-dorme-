@@ -1003,7 +1003,7 @@ function fichasHtml() {
   return h;
 }
 function debateSimples() {
-  return ['dia', cena('dia.jpg', 'baixa') + '<div class="corpo centro"><p class="rotulo">' + u.rotDia('debate') + '</p><h1 tabindex="-1" id="chamada">' + (S.g.duelo ? 'Quem está mentindo?' : 'Quem parece suspeito?') + '</h1>' + u.avisoDuelo() +
+  return ['dia', (S.g.duelo ? u.cenaFx('duelo', 'baixa') : cena('dia.jpg', 'baixa')) + '<div class="corpo centro"><p class="rotulo">' + u.rotDia('debate') + '</p><h1 tabindex="-1" id="chamada">' + (S.g.duelo ? 'Quem está mentindo?' : 'Quem parece suspeito?') + '</h1>' + u.avisoDuelo() +
     '<div class="cartao" style="background:#fff"><div style="display:flex;align-items:center;gap:12px"><img src="assets/tempo.svg" alt="" width="60" height="60"><span class="relogio" id="relogio" role="timer"></span></div>' +
     '<div class="barra"><i id="barra"></i></div></div>' +
     '<p>Acusem, defendam-se, mintam se for preciso. Conversem pela voz ou pelo chat. Depois, cada um acusa alguém em segredo.</p><div id="mesa">' + fichasHtml() + '</div><div class="cresce"></div>' + btn('irVotar', 'Ir para a acusação') + '</div>'];
