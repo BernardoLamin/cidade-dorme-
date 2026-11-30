@@ -776,6 +776,7 @@ T.lobby = function () {
   var resumo = (S.nA === 1 ? '1 assassino' : '2 assassinos') + ', 1 médico, 1 investigador' + (temV ? ', 1 vingador' : '') + ' e ' + Math.max(0, n - 2 - S.nA - (temV ? 1 : 0)) + ' inocentes.';
   var topo = S.rede
     ? '<div class="sala"><div><span class="rotulo">Código da sala</span><b>' + esc(S.codigo) + '</b></div>' + btn('copiar', 'Copiar convite', 'sec mini') + '</div>' +
+      (host ? '<div class="qrsala">' + qrHtml(linkSala()) + '<p>Os amigos apontam a câmera para este QR code e entram direto na sala. Para jogar com a TV, abra o jogo no iPad e escaneie também.</p></div>' : '') +
       '<p>' + (host ? 'Cada jogador abre o jogo no próprio celular e entra com este código. Só pessoas é o jeito mais real; agentes são opcionais para completar a mesa.' : 'Você está na sala. ' + esc(S.hostNome) + ' começa a partida quando todos chegarem.') + '</p>'
     : '<div><p class="rotulo">Jogo solo</p><h1 tabindex="-1" style="margin-top:4px">Você contra a cidade</h1><p style="margin-top:6px">Os outros moradores são agentes de IA. Eles mentem, desconfiam e votam. Converse com eles pelo chat.</p></div>';
   var ia = '';
@@ -915,6 +916,13 @@ var MESA_UI = {
   mCochichar: function (v) { S.cochPara = Number(v); S.chatCanal = 'cidade'; S.mesaAlvo = null; atualizarMesa(); abrirChat(true); }
 };
 
+/* ================= QR code do convite ================= */
+function linkSala() { return location.origin + location.pathname + '?sala=' + S.codigo; }
+function qrHtml(texto) {
+  if (typeof qrcode === 'undefined') return '';
+  try { var q = qrcode(0, 'M'); q.addData(texto); q.make(); return '<div class="qr" role="img" aria-label="QR code para entrar na sala ' + esc(S.codigo) + '">' + q.createSvgTag({ cellSize: 4, margin: 2, scalable: true }) + '</div>'; } catch (e) { return ''; }
+}
+
 /* ================= telas da TV ================= */
 function feedTV() {
   var el = document.getElementById('tvChat'); if (!el) return;
@@ -959,7 +967,7 @@ function tvLobby() {
   var link = location.origin + location.pathname;
   var lista = S.lobby.map(function (p, i) { return fichaJog(i, p.bot ? tag('agente', '#3d4a73') : ''); }).join('');
   return ['noite', cena('noite.jpg') + '<div class="corpo centro"><p class="rotulo">Entre pelo celular</p><h1 tabindex="-1" class="titulo">Sala ' + esc(S.codigo) + '</h1>' +
-    '<p class="tvlink">Abra <b>' + esc(link.replace(/^https?:\/\//, '')) + '</b>, toque em <b>Entrar</b> e digite <b>' + esc(S.codigo) + '</b></p>' +
+    '<div class="qrtv">' + qrHtml(linkSala()) + '<div><p style="color:var(--fg)"><b>Aponte a câmera do celular para o QR code</b></p><p style="margin-top:10px">Ou abra <b style="color:#ffc22e">' + esc(link.replace(/^https?:\/\//, '')) + '</b>, toque em Entrar e digite <b style="color:#ffc22e">' + esc(S.codigo) + '</b>.</p></div></div>' +
     '<div class="fichas">' + lista + '</div><p>' + S.lobby.length + ' de 8 jogadores · ' + esc(S.hostNome) + ' começa a partida pelo celular.</p></div>'];
 }
 function contTV() {

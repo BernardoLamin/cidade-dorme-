@@ -242,6 +242,7 @@ var TELAS = {
     return ['noite', cena('noite.jpg') + '<div class="corpo">' +
       '<div><h1 class="titulo" tabindex="-1">CIDADE DORME</h1><p style="margin-top:8px">Alguém entre vocês mata à noite. Descubra quem antes que seja tarde.</p>' +
       (historicoTexto() ? '<p class="aviso" style="margin-top:6px">Seu histórico: ' + historicoTexto() + '</p>' : '') + '</div>' +
+      (salaUrl && S.codigo === salaUrl ? '<div class="convite" role="status"><p>Você foi convidado para a sala <b>' + esc(salaUrl) + '</b>. Escolha seu personagem, digite seu nome e toque em <b>Entrar</b>. Se esta tela for a TV (iPad), toque em <b>Usar esta tela como TV</b>.</p></div>' : '') +
       btn('regras', 'Como jogar', 'sec') +
       (S.erro ? '<p class="erro" role="alert">' + esc(S.erro) + '</p>' : '') +
       '<div><p class="rotulo" style="margin-bottom:8px">Seu personagem</p><div class="escav">' + [1, 2, 3, 4, 5, 6, 7, 8].map(function (n) {
