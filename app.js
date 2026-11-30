@@ -7,18 +7,34 @@ var PAPEIS = {
   medico: { nome: 'Médico', titulo: 'Você é o Médico', era: 'era o Médico', cor: '#5fe08a', chip: ['#5fe08a', '#15131f'], carta: 'carta_medico.jpg',
     desc: 'Toda noite, escolha alguém para proteger do ataque. Você pode se proteger, mas não duas noites seguidas.' },
   investigador: { nome: 'Investigador', titulo: 'Você é o Investigador', era: 'era o Investigador', cor: '#9db4ff', chip: ['#3d4a73', '#fff'], carta: 'carta_investigador.jpg',
-    desc: 'Toda noite, investigue alguém e descubra se a pessoa saiu de casa. Quem sai, agiu: é assassino ou médico.' },
+    desc: 'Toda noite, investigue alguém e descubra se a pessoa saiu de casa. Quem sai, agiu: assassino, médico, policial ou anjo.' },
   inocente: { nome: 'Inocente', titulo: 'Você é Inocente', era: 'era Inocente', cor: '#ffc22e', chip: ['#ffc22e', '#15131f'], carta: 'carta_inocente.jpg',
     desc: 'Você não age à noite. De dia, observe, debata e vote para descobrir quem mata.' },
   vingador: { nome: 'Vingador', titulo: 'Você é o Vingador', era: 'era o Vingador', cor: '#ff9a3d', chip: ['#c2410c', '#fff'], carta: 'carta_vingador.jpg',
-    desc: 'Você não age à noite. Mas, se for eliminado, escolhe alguém para cair junto com você.' }
+    desc: 'Você não age à noite. Mas, se for eliminado, escolhe alguém para cair junto com você.' },
+  anjo: { nome: 'Anjo', titulo: 'Você é o Anjo', era: 'era o Anjo', cor: '#ffd76a', chip: ['#e0b23a', '#15131f'], carta: 'carta_anjo.jpg',
+    desc: 'Uma vez na partida, à noite, você traz de volta alguém que morreu. Escolha bem a hora.' },
+  policial: { nome: 'Policial', titulo: 'Você é o Policial', era: 'era o Policial', cor: '#7cc8ff', chip: ['#1f6fb3', '#fff'], carta: 'carta_policial.jpg',
+    desc: 'Uma vez na partida, à noite, você prende alguém. O preso não age e não pode ser morto naquela noite. A cidade fica sabendo quem passou a noite preso.' },
+  bobo: { nome: 'Bobo', titulo: 'Você é o Bobo', era: 'era o Bobo', cor: '#ff7ad9', chip: ['#a3237f', '#fff'], carta: 'carta_bobo.jpg',
+    desc: 'Você joga sozinho: vence se a cidade te condenar no julgamento. Pareça suspeito, mas não demais.' }
 };
 var EVENTOS = {
   apagao: ['Apagão', 'A cidade está sem luz. O médico não consegue sair de casa esta noite.'],
   tempestade: ['Tempestade chegando', 'O céu fechou. O debate de hoje dura metade do tempo.'],
   furia: ['Dia de fúria', 'A cidade perdeu a paciência. Hoje, empate no julgamento condena.'],
-  carta: ['Carta anônima', 'Alguém deixou um bilhete na praça: um destes três mata à noite.']
+  carta: ['Carta anônima', 'Alguém deixou um bilhete na praça: um destes três mata à noite.'],
+  nave: ['A nave pousou', 'Uma nave levou alguém por hoje. Essa pessoa não vota e não pode ser acusada.'],
+  lua: ['Lua de sangue', 'A proteção do médico não funciona esta noite. Mas o investigador enxerga a verdade inteira.'],
+  festa: ['Festa na praça', 'A cidade inteira está na rua: ninguém consegue matar esta noite. Amanhã o debate dura mais.'],
+  testemunha: ['Uma testemunha', 'Alguém da cidade viu uma coisa ontem à noite. Só essa pessoa sabe o quê... e pode ter se enganado.']
 };
+/* cena animada da festa: zoom lento, fogos piscando e confete caindo */
+function festaCena(cls) {
+  var c = '';
+  for (var i = 0; i < 26; i++) c += '<i style="left:' + Math.round(Math.random() * 100) + '%;animation-delay:' + (Math.random() * 4).toFixed(2) + 's;animation-duration:' + (3 + Math.random() * 3).toFixed(2) + 's;background:' + ['#ffc22e', '#ff5ca8', '#5fe08a', '#7cc8ff', '#b28bff'][i % 5] + '"></i>';
+  return '<div class="cena festa ' + (cls || '') + '" role="img" aria-label="Festa na praça com fogos de artifício"><span class="fogo"></span>' + c + '</div>';
+}
 var NARRA_NOITE = [
   'As luzes se apagam uma a uma. Alguém nesta roda não pretende dormir.',
   'A cidade está menor esta noite. E o perigo, mais perto.',
@@ -45,7 +61,7 @@ try { var hm = /[#&]chave=([^&]+)/.exec(location.hash); if (hm) { gravarLS('iach
 var tokenSalvo = lerLS('token', '');
 if (!tokenSalvo) { tokenSalvo = Math.random().toString(36).slice(2) + Date.now().toString(36); gravarLS('token', tokenSalvo); }
 var salaUrl = ''; try { salaUrl = (new URLSearchParams(location.search).get('sala') || '').toUpperCase().slice(0, 4); } catch (e) {}
-var S = { tela: 'menu', modo: 'local', souHost: false, me: 0, lobby: [], esperando: [], chat: [], chatCanais: [], chatPode: {}, nomeOnline: lerLS('nome', ''), meuAv: Number(lerLS('avatar', '1')) || 1, avs: null, codigo: salaUrl, token: tokenSalvo, iaChave: lerLS('iachave', ''), nBots: 5, erro: '', n: 6, nA: 1, vingador: true, eventos: true, voz: false, nomes: ['', '', '', '', '', '', '', ''], minutos: 2, g: null, fase: null, fila: [], idx: 0, sel: undefined, virada: false };
+var S = { tela: 'menu', modo: 'local', souHost: false, me: 0, lobby: [], esperando: [], chat: [], chatCanais: [], chatPode: {}, nomeOnline: lerLS('nome', ''), meuAv: Number(lerLS('avatar', '1')) || 1, avs: null, codigo: salaUrl, token: tokenSalvo, iaChave: lerLS('iachave', ''), nBots: 5, erro: '', n: 6, nA: 1, vingador: true, eventos: true, revelar: true, voz: false, nomes: ['', '', '', '', '', '', '', ''], minutos: 2, g: null, fase: null, fila: [], idx: 0, sel: undefined, virada: false };
 var relogio = null, esperas = [], batimento = null;
 var calmo = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 function um() { return S.nA === 1; }
@@ -133,23 +149,24 @@ function opcoes(lista) {
 /* ---------- fluxo ---------- */
 function comecar() {
   var nomes = S.nomes.slice(0, S.n).map(function (x, i) { return x.trim() || 'Jogador ' + (i + 1); });
-  S.g = Motor.novoJogo(nomes, null, S.nA, S.vingador); S.vingou = false;
+  S.g = Motor.novoJogo(nomes, null, S.nA, S.vingador); S.vingou = false; S.sel = undefined;
   S.fase = 'revelar'; S.fila = S.g.jogadores.map(function (j) { return j.id; }); S.idx = 0; S.tela = 'passar';
 }
 function abrirNoite() {
-  Motor.iniciarNoite(S.g, null, S.eventos);
+  Motor.iniciarNoite(S.g, null, S.eventos, true);
   S.fase = 'noite'; S.fila = Motor.vivos(S.g).map(function (j) { return j.id; }); S.idx = 0; S.tela = 'noiteIntro';
 }
-function abrirDebate() { S.total = S.resta = Math.round(S.minutos * 60 * (S.g.evento === 'tempestade' ? 0.5 : 1)); S.tela = 'debate'; }
+function abrirDebate() { S.total = S.resta = Math.round(S.minutos * 60 * (S.g.evento === 'tempestade' ? 0.5 : S.g.evento === 'festa' ? 1.5 : 1)); S.tela = 'debate'; }
 function vingancaPendente() { return J(S.rev.id).papel === 'vingador' && !S.vingou && Motor.vivos(S.g).length > 0; }
 function montarManha() {
   var g = S.g; S.manha = [];
   S.pista = Motor.pista(g); if (S.pista != null) S.manha.push('pista');
   S.pista2 = S.nA === 2 && S.pista != null ? Motor.pista(g) : null;
   if (g.evento === 'carta') { S.carta = Motor.cartaAnonima(g); if (!S.carta) g.evento = null; }
-  if (g.evento && g.evento !== 'apagao') S.manha.push('evento');
+  if (g.evento && SO_NOITE.indexOf(g.evento) < 0) S.manha.push('evento');
   avancarManha();
 }
+var SO_NOITE = ['apagao', 'lua', 'festa', 'testemunha'];
 function avancarManha() { var t = S.manha.shift(); if (t) S.tela = t; else abrirDebate(); }
 function proximo() {
   S.idx++; S.sel = undefined; S.virada = false;
@@ -158,6 +175,11 @@ function proximo() {
   else if (S.fase === 'noite') { S.rn = Motor.resolverNoite(S.g); S.tela = 'ataque'; }
   else if (S.fase === 'voto') { S.rv = Motor.apurarAcusacao(S.g); S.tela = 'resultadoVoto'; }
   else { S.rj = Motor.julgar(S.g, S.rv.acusado, S.juri, S.g.evento === 'furia'); S.tela = 'veredito'; }
+}
+/* com 'revelar carta' desligado, pula a revelação: a carta só aparece no fim */
+function revelarLocal(id, origem, vinganca) {
+  S.rev = { id: id, origem: origem, vinganca: !!vinganca }; S.virada = false; S.tela = 'revelacao';
+  if (!S.revelar) ACOES.aposRev();
 }
 var ACOES = {
   n: function (v) { S.n = Number(v); if (S.n < 8) S.nA = 1; },
@@ -185,7 +207,7 @@ var ACOES = {
   jurar: function () { S.juri[atual().id] = S.sel; proximo(); },
   aposAtaque: function () { S.tela = 'amanhecer'; },
   aposAmanhecer: function () {
-    if (S.rn.eliminado != null) { S.rev = { id: S.rn.eliminado, origem: 'noite' }; S.virada = false; S.tela = 'revelacao'; }
+    if (S.rn.eliminado != null) revelarLocal(S.rn.eliminado, 'noite');
     else montarManha();
   },
   virarRev: function () { S.virada = true; S.animar = true; somRevelacao(); },
@@ -196,19 +218,19 @@ var ACOES = {
     if (S.rev.origem === 'voto') { abrirNoite(); return; }
     montarManha();
   },
-  vingar: function () { Motor.vingar(S.g, S.sel); S.rev = { id: S.sel, origem: S.rev.origem, vinganca: true }; S.sel = undefined; S.virada = false; S.tela = 'revelacao'; },
+  vingar: function () { var alvo = S.sel; Motor.vingar(S.g, alvo); S.sel = undefined; revelarLocal(alvo, S.rev.origem, true); },
   aposPista: avancarManha,
   aposEvento: avancarManha,
   tog: function (v) { S[v] = !S[v]; },
-  irVotar: function () { S.fase = 'voto'; S.fila = Motor.vivos(S.g).map(function (j) { return j.id; }); S.idx = 0; S.tela = 'passar'; },
+  irVotar: function () { S.fase = 'voto'; S.fila = Motor.vivos(S.g).filter(function (j) { return Motor.podeVotar(S.g, j.id); }).map(function (j) { return j.id; }); S.idx = 0; S.tela = 'passar'; },
   defesa: function () { S.total = S.resta = 20; S.tela = 'defesa'; },
   irJulgar: function () {
     S.fase = 'juri'; S.juri = {};
-    S.fila = Motor.vivos(S.g).filter(function (j) { return j.id !== S.rv.acusado; }).map(function (j) { return j.id; });
+    S.fila = Motor.vivos(S.g).filter(function (j) { return j.id !== S.rv.acusado && Motor.podeVotar(S.g, j.id); }).map(function (j) { return j.id; });
     S.idx = 0; S.sel = undefined; S.tela = 'passar';
   },
   aposVeredito: function () {
-    if (S.rj.culpado) { S.rev = { id: S.rv.acusado, origem: 'voto' }; S.virada = false; S.tela = 'revelacao'; }
+    if (S.rj.culpado) revelarLocal(S.rv.acusado, 'voto');
     else abrirNoite();
   },
   anoitecer: abrirNoite,
@@ -261,7 +283,7 @@ var TELAS = {
     for (var i = 0; i < S.n; i++) campos += '<label class="nome">' + av(i) + '<input type="text" maxlength="12" autocomplete="off" data-nome="' + i + '" value="' + esc(S.nomes[i]) + '" placeholder="Jogador ' + (i + 1) + '" aria-label="Nome do jogador ' + (i + 1) + '"></label>';
     function seg(act, v, atualV, txt) { return '<button type="button" class="seg" data-act="' + act + '" data-v="' + v + '" aria-pressed="' + (v === atualV) + '">' + txt + '</button>'; }
     function tog(v, txt) { return '<button type="button" class="seg" data-act="tog" data-v="' + v + '" aria-pressed="' + S[v] + '">' + txt + '</button>'; }
-    var temV = S.vingador && S.n - 2 - S.nA >= 2;
+    var nx = S.vingador ? Math.min(S.n >= 7 ? 2 : 1, S.n - 2 - S.nA - 1) : 0;
     function grupo(rot, bts) { return '<div><p class="rotulo" style="margin-bottom:8px">' + rot + '</p><div class="linha">' + bts + '</div></div>'; }
     return ['noite', cena('noite.jpg') + '<div class="corpo">' +
       '<div><h1 class="titulo" tabindex="-1">CIDADE DORME</h1><p style="margin-top:8px">Alguém entre vocês mata à noite. Um celular só: passem o aparelho de mão em mão.</p></div>' +
@@ -269,8 +291,9 @@ var TELAS = {
       '<div class="nomes">' + campos + '</div>' +
       grupo('Assassinos', seg('nA', 1, S.nA, '1') + seg('nA', 2, S.nA, '2 (só com 8)').replace('<button', S.n < 8 ? '<button disabled' : '<button')) +
       grupo('Tempo de debate', seg('min', 1, S.minutos, '1 min') + seg('min', 2, S.minutos, '2 min') + seg('min', 3, S.minutos, '3 min')) +
-      grupo('Extras', tog('vingador', 'Vingador') + tog('eventos', 'Eventos')) +
-      '<p class="aviso">Nesta partida: ' + (um() ? '1 assassino' : '2 assassinos') + ', 1 médico, 1 investigador' + (temV ? ', 1 vingador' : '') + ' e ' + (S.n - 2 - S.nA - (temV ? 1 : 0)) + ' inocentes.' + (S.eventos ? ' A partir da segunda noite, eventos podem mudar as regras.' : '') + '</p>' +
+      grupo('Extras', tog('vingador', 'Papéis extras') + tog('eventos', 'Eventos')) +
+      grupo('Quando alguém morre', tog('revelar', 'Revelar a carta')) +
+      '<p class="aviso">Nesta partida: ' + (um() ? '1 assassino' : '2 assassinos') + ', 1 médico, 1 investigador' + (nx ? ', ' + nx + (nx > 1 ? ' papéis surpresa' : ' papel surpresa') + ' (vingador, anjo, policial ou bobo)' : '') + ' e ' + (S.n - 2 - S.nA - nx) + ' inocentes.' + (S.eventos ? ' A partir da segunda noite, eventos podem mudar as regras.' : '') + '</p>' +
       '<div class="cresce"></div>' + btn('comecar', 'Sortear os papéis') + btn('menu', 'Voltar', 'sec') + '</div>'];
   },
   passar: function () {
@@ -295,9 +318,11 @@ var TELAS = {
   },
   noiteIntro: function () {
     var fala = NARRA_NOITE[Math.min(S.g.noite, NARRA_NOITE.length) - 1];
-    return ['noite', (S.g.evento === 'apagao' ? video('apagao.mp4', 'noite.jpg', 'apagao', 'data-som') : video('anoitecer.mp4', 'noite.jpg')) + '<div class="corpo centro"><p class="rotulo">Noite ' + S.g.noite + '</p><h1 tabindex="-1">A cidade dorme</h1>' +
+    var ev = S.g.evento, cenaN = ev === 'apagao' ? video('apagao.mp4', 'noite.jpg', 'apagao', 'data-som') : ev === 'lua' ? video('lua_sangue.mp4', 'lua_sangue_poster.jpg', '', 'loop data-som') : ev === 'festa' ? festaCena() : video('anoitecer.mp4', 'noite.jpg');
+    var cor = { apagao: '#b3141c', lua: '#b3141c', festa: '#7a55c7' }[ev];
+    return ['noite', cenaN + '<div class="corpo centro"><p class="rotulo">Noite ' + S.g.noite + '</p><h1 tabindex="-1">' + (ev === 'festa' ? 'A cidade não dorme hoje' : 'A cidade dorme') + '</h1>' +
       '<p style="color:var(--fg);font-size:18px">' + fala + '</p>' +
-      (S.g.evento === 'apagao' ? '<div class="cartao" style="padding:14px 16px;gap:4px"><h2 style="font-size:24px;color:#b3141c">' + EVENTOS.apagao[0] + '</h2><p>' + EVENTOS.apagao[1] + '</p></div>' : '') +
+      (cor ? '<div class="cartao" style="padding:14px 16px;gap:4px"><h2 style="font-size:24px;color:' + cor + '">' + EVENTOS[ev][0] + '</h2><p>' + EVENTOS[ev][1] + '</p></div>' : '') +
       '<p>' + (online() ? 'Cada um faz sua escolha no próprio celular. Não deixe ninguém ver a sua tela.' : 'Cada jogador recebe o celular e faz sua escolha em segredo. Os outros olham para o lado.') + '</p><div class="cresce"></div>' + btn('iniciarNoite', 'Começar a noite') + '</div>'];
   },
   acao: function () {
@@ -311,21 +336,34 @@ var TELAS = {
       dica = g.ultimaProtecao === j.id ? 'Você se protegeu na noite passada, então hoje precisa escolher outra pessoa.' : 'Se essa pessoa for atacada esta noite, ela sobrevive.';
       if (g.evento === 'apagao') { titulo = 'Apagão: você não pode agir'; rotulo = 'Confirmar'; dica = 'Sem luz, você não consegue sair de casa. Escolha alguém só para disfarçar.'; }
     } else if (j.papel === 'investigador') {
-      titulo = 'Quem você investiga?'; rotulo = 'Investigar'; dica = 'Você descobre se a pessoa saiu de casa esta noite.';
+      titulo = 'Quem você investiga?'; rotulo = 'Investigar'; dica = g.evento === 'lua' ? 'Lua de sangue: hoje você descobre se a pessoa é ou não assassina.' : 'Você descobre se a pessoa saiu de casa esta noite.';
+    } else if (j.papel === 'policial') {
+      titulo = g.policialUsou ? 'Você já usou sua prisão' : 'Prender alguém esta noite?'; rotulo = 'Prender';
+      dica = g.policialUsou ? 'Sua única prisão já foi feita. Confirme para seguir.' : 'Só uma vez na partida. O preso não age e não pode ser morto esta noite. De manhã, todos saberão quem foi preso.';
+    } else if (j.papel === 'anjo') {
+      var mortos = Motor.alvos(g, j.id).length;
+      titulo = g.anjoUsou ? 'Seu milagre já foi usado' : mortos ? 'Trazer alguém de volta?' : 'Ninguém para salvar ainda'; rotulo = 'Ressuscitar';
+      dica = g.anjoUsou ? 'Você já trouxe alguém de volta. Confirme para seguir.' : mortos ? 'Só uma vez na partida. A pessoa escolhida acorda viva amanhã.' : 'Ninguém morreu até agora. Guarde seu milagre.';
+    } else if (j.papel === 'bobo') {
+      titulo = 'Quem parece suspeito?'; rotulo = 'Confirmar'; dica = 'Você não age à noite. Sua escolha serve só para disfarçar. Seu objetivo é ser condenado no julgamento.';
     } else {
       titulo = 'Quem parece suspeito?'; rotulo = 'Confirmar'; dica = j.papel === 'vingador' ? 'Você não age à noite. Sua escolha não muda nada: serve só para disfarçar. Sua hora chega se tentarem te eliminar.' : 'Você é inocente e não age à noite. Sua escolha não muda nada: serve só para disfarçar.';
     }
     var alvo = S.sel != null ? ' ' + esc(J(S.sel).nome) : '';
     return ['noite', '<div class="corpo" style="padding-top:30px"><p class="rotulo">Noite ' + g.noite + ' · só ' + esc(j.nome) + ' vê</p><h1 tabindex="-1">' + titulo + '</h1><p>' + dica + '</p>' +
-      '<div class="grade">' + opcoes(Motor.alvos(g, j.id)) + '</div><div class="cresce"></div>' +
-      '<button type="button" class="btn" data-act="agir"' + (S.sel == null ? ' disabled' : '') + '>' + (rotulo === 'Confirmar' ? 'Confirmar' : rotulo + alvo) + '</button></div>'];
+      '<div class="grade">' + opcoes(Motor.alvos(g, j.id)) + (Motor.opcional(g, j.id) ? '<button type="button" class="op larga" data-act="sel" data-v="nenhum" aria-pressed="' + (S.sel === null) + '">Não usar esta noite</button>' : '') + '</div><div class="cresce"></div>' +
+      '<button type="button" class="btn" data-act="agir"' + ((Motor.opcional(g, j.id) ? S.sel === undefined : S.sel == null) ? ' disabled' : '') + '>' + (rotulo === 'Confirmar' || S.sel === null ? 'Confirmar' : rotulo + alvo) + '</button></div>'];
   },
   investigacao: function () {
-    var a = J(S.inv.alvo), saiu = S.inv.r === 'saiu';
+    var a = J(S.inv.alvo), saiu = S.inv.r === 'saiu' || S.inv.r === 'assassino', lua = S.inv.r === 'assassino' || S.inv.r === 'naoassassino';
+    if (lua) return ['noite', '<div class="corpo centro" style="padding-top:30px"><p class="rotulo">Noite ' + S.g.noite + ' · lua de sangue · só o investigador vê</p><h1 tabindex="-1">Sua investigação</h1>' +
+      '<div class="cartao"><img class="ico" src="' + A + (saiu ? 'eliminado.svg' : 'protegido.svg') + '" alt="">' +
+      '<h2 style="color:' + (saiu ? '#b3141c' : '#146b34') + '">' + esc(a.nome) + (saiu ? ' É assassino' : ' não é assassino') + '</h2><p>Sob a lua de sangue, você viu a verdade inteira.</p></div>' +
+      '<div class="cresce"></div>' + btn('proximo', online() ? 'Guardar segredo' : 'Guardar segredo e passar') + '</div>'];
     return ['noite', '<div class="corpo centro" style="padding-top:30px"><p class="rotulo">Noite ' + S.g.noite + ' · só o investigador vê</p><h1 tabindex="-1">Sua investigação</h1>' +
       '<div class="cartao"><img class="ico" src="' + A + (saiu ? 'saiu_de_casa.svg' : 'ficou_em_casa.svg') + '" alt="">' +
       '<h2>' + esc(a.nome) + (saiu ? ' saiu de casa' : ' ficou em casa') + '</h2>' +
-      '<p>' + (saiu ? 'Quem sai de casa agiu durante a noite: é assassino ou médico.' : 'Quem fica em casa não agiu durante a noite: não é assassino nem médico.') + '</p></div>' +
+      '<p>' + (saiu ? 'Quem sai de casa agiu durante a noite: é assassino, médico, policial ou anjo.' : 'Quem fica em casa não agiu durante a noite: não é assassino.') + '</p></div>' +
       '<div class="cresce"></div>' + btn('proximo', online() ? 'Guardar segredo' : 'Guardar segredo e passar') + '</div>'];
   },
   ataque: function () {
@@ -335,12 +373,14 @@ var TELAS = {
   },
   amanhecer: function () {
     var r = S.rn, n = Motor.vivos(S.g).length, card;
-    if (r.eliminado != null) card = '<div class="cartao revela" id="laudo">' + av(r.eliminado, 'g fora') + '<h2 style="color:#b3141c">' + esc(J(r.eliminado).nome) + ' foi a vítima desta noite</h2><p>Mas quem era essa pessoa, afinal?</p></div>';
-    else card = '<div class="cartao revela" id="laudo"><img class="ico" src="' + A + 'protegido.svg" alt=""><h2 style="color:#146b34">Ninguém morreu esta noite</h2><p>Houve um ataque, mas o médico chegou a tempo.</p></div>';
+    if (r.eliminado != null) card = '<div class="cartao revela" id="laudo">' + av(r.eliminado, 'g fora') + '<h2 style="color:#b3141c">' + esc(J(r.eliminado).nome) + ' foi a vítima desta noite</h2><p>' + ((online() ? S.revelar !== false : S.revelar) ? 'Mas quem era essa pessoa, afinal?' : 'O papel de quem morre só será revelado no fim da partida.') + '</p></div>';
+    else card = '<div class="cartao revela" id="laudo"><img class="ico" src="' + A + 'protegido.svg" alt=""><h2 style="color:#146b34">Ninguém morreu esta noite</h2><p>' + (S.g.evento === 'festa' ? 'Com a cidade inteira na rua, ninguém teve coragem de atacar.' : 'Alguém chegou a tempo... ou algo deu errado para quem mata.') + '</p></div>';
+    if (r.revivido != null) card += '<div class="cartao revela milagre">' + av(r.revivido, 'g') + '<h2 style="color:#b8860b">' + esc(J(r.revivido).nome) + ' voltou dos mortos!</h2><p>Uma luz dourada cruzou a cidade. O anjo apareceu esta noite.</p></div>';
+    if (r.preso != null) card += '<div class="cartao revela preso">' + av(r.preso) + '<h2 style="color:#1f6fb3;font-size:24px">' + esc(J(r.preso).nome) + ' passou a noite preso</h2><p>O policial fez sua prisão. O preso não agiu e ninguém pôde tocá-lo.</p></div>';
     return ['dia', video('amanhecer.mp4', 'dia.jpg') + '<div class="corpo centro"><p class="rotulo">Dia ' + S.g.dia + '</p><h1 tabindex="-1">A cidade acorda</h1>' +
       '<p class="pulsa" id="sus" style="color:var(--fg);font-size:19px">Todos abrem os olhos...</p>' + card +
       '<p class="revela">Restam ' + n + ' jogadores.</p><div class="cresce"></div>' +
-      '<button type="button" class="btn revela" data-act="aposAmanhecer">' + (r.eliminado != null ? 'Descobrir quem era' : 'Ir para o debate') + '</button></div>'];
+      '<button type="button" class="btn revela" data-act="aposAmanhecer">' + (r.eliminado != null && (online() ? S.revelar !== false : S.revelar) ? 'Descobrir quem era' : 'Continuar') + '</button></div>'];
   },
   revelacao: function () {
     var j = J(S.rev.id), p = PAPEIS[j.papel], voto = S.rev.origem === 'voto', era, linha;
@@ -351,6 +391,9 @@ var TELAS = {
     }
     if (S.rev.vinganca) linha = j.papel === 'vilao' ? 'O Vingador acertou em cheio.' : 'O Vingador levou alguém do lado errado.';
     if (j.papel === 'vingador') linha = 'E o Vingador nunca cai sozinho.';
+    if (j.papel === 'anjo') linha = 'A cidade perdeu seu milagre.';
+    if (j.papel === 'policial') linha = 'A cidade perdeu sua lei.';
+    if (j.papel === 'bobo') linha = voto ? 'Era tudo que ele queria. O Bobo venceu!' : 'O Bobo caiu sem o julgamento que tanto queria.';
     var pend = S.virada && vingancaPendente();
     var info = S.virada
       ? '<h2 style="color:' + p.cor + ';font-size:34px">' + esc(j.nome) + ' ' + era + '</h2><p style="color:var(--fg);font-size:18px">' + linha + '</p><div class="cresce"></div>' + btn('aposRev', pend ? (online() ? 'A vez de ' + esc(j.nome) : 'Entregar o celular a ' + esc(j.nome)) : (S.g.vencedor ? 'Ver o resultado' : (voto ? 'Anoitecer' : 'Continuar')))
@@ -368,8 +411,10 @@ var TELAS = {
   },
   evento: function () {
     var e = EVENTOS[S.g.evento], extra = '';
+    if (S.g.evento === 'testemunha' && S.testemunho) extra = '<div class="cartao" style="background:#15132b;color:#fbeed6;margin-top:8px;padding:12px"><p style="color:#ffc22e;font-weight:800">Só você vê isto: você é a testemunha.</p><p style="color:#fbeed6">Ontem à noite você viu <b>' + esc(J(S.testemunho.alvo).nome) + '</b> ' + (S.testemunho.emCasa ? 'em casa, com a luz acesa.' : 'saindo de casa no escuro.') + ' Mas estava escuro... pode ter se enganado.</p></div>';
+    if (S.g.evento === 'nave' && S.g.abduzido != null) extra = '<div class="fichas" style="margin-top:6px"><div class="ficha" style="width:110px;font-size:16px;color:#15131f">' + av(S.g.abduzido, 'g') + esc(J(S.g.abduzido).nome) + '</div></div>';
     if (S.g.evento === 'carta') extra = '<div class="fichas" style="margin-top:6px">' + S.carta.map(function (id) { return '<div class="ficha" style="width:84px;font-size:14px;color:#15131f">' + av(id) + esc(J(id).nome) + '</div>'; }).join('') + '</div>';
-    return ['dia', (S.g.evento === 'tempestade' ? video('tempestade.mp4', 'tempestade_poster.jpg', '', 'data-som') : cena('dia.jpg', 'baixa')) + '<div class="corpo centro"><p class="rotulo">Dia ' + S.g.dia + ' · evento</p><h1 tabindex="-1">Algo mudou na cidade</h1>' +
+    return ['dia', (S.g.evento === 'tempestade' ? video('tempestade.mp4', 'tempestade_poster.jpg', '', 'data-som') : S.g.evento === 'nave' ? video('nave.mp4', 'nave_poster.jpg', '', 'loop data-som') : cena('dia.jpg', 'baixa')) + '<div class="corpo centro"><p class="rotulo">Dia ' + S.g.dia + ' · evento</p><h1 tabindex="-1">Algo mudou na cidade</h1>' +
       '<p class="pulsa" id="sus" style="color:var(--fg);font-size:19px">Os sinos da praça tocam fora de hora...</p>' +
       '<div class="cartao revela" id="laudo" style="background:#fff"><h2 style="color:#7a55c7;font-size:32px">' + e[0] + '</h2><p>' + e[1] + '</p>' + extra + '</div>' +
       '<div class="cresce"></div>' + btn('aposEvento', 'Ir para o debate', 'revela') + '</div>'];
@@ -391,7 +436,7 @@ var TELAS = {
   },
   voto: function () {
     var j = atual();
-    var ops = opcoes(Motor.vivos(S.g).filter(function (a) { return a.id !== j.id; })) + '<button type="button" class="op larga" data-act="sel" data-v="nenhum" aria-pressed="' + (S.sel === null) + '">Não acusar ninguém</button>';
+    var ops = opcoes(Motor.vivos(S.g).filter(function (a) { return a.id !== j.id && a.id !== S.g.abduzido; })) + '<button type="button" class="op larga" data-act="sel" data-v="nenhum" aria-pressed="' + (S.sel === null) + '">Não acusar ninguém</button>';
     return ['dia', '<div class="corpo" style="padding-top:30px"><p class="rotulo">Dia ' + S.g.dia + ' · acusação secreta de ' + esc(j.nome) + '</p><h1 tabindex="-1">Quem você acusa?</h1>' +
       '<div class="grade">' + ops + '</div><div class="cresce"></div><p class="aviso" style="text-align:center">O mais acusado vai a julgamento. Se der empate, ninguém é julgado.</p>' +
       '<button type="button" class="btn" data-act="votar"' + (S.sel === undefined ? ' disabled' : '') + '>Confirmar acusação</button></div>'];
@@ -430,28 +475,31 @@ var TELAS = {
       (r.culpado ? btn('aposVeredito', 'Descobrir quem era', 'revela') : btn('aposVeredito', 'Anoitecer', 'revela')) + '</div>'];
   },
   fim: function () {
-    var c = S.g.vencedor === 'cidadaos';
-    var lista = S.g.jogadores.map(function (j) {
-      var p = PAPEIS[j.papel];
-      return '<div class="papel">' + av(j.id, j.vivo ? '' : 'fora') + '<div>' + esc(j.nome) + '<span class="chip" style="background:' + p.chip[0] + ';color:' + p.chip[1] + '">' + p.nome + '</span></div></div>';
+    var c = S.g.vencedor === 'cidadaos', bobo = S.g.vencedor === 'bobo';
+    var ORDEM = { vilao: 0, bobo: 1, medico: 2, investigador: 3, policial: 4, anjo: 5, vingador: 6, inocente: 7 };
+    var lista = S.g.jogadores.slice().sort(function (x, y) { return ORDEM[x.papel] - ORDEM[y.papel] || x.id - y.id; }).map(function (j) {
+      var p = PAPEIS[j.papel], ganhou = venceu(j, S.g.vencedor);
+      return '<div class="papel' + (ganhou ? ' ganhou' : '') + '">' + av(j.id, j.vivo ? '' : 'fora') + '<b>' + esc(j.nome) + '</b>' +
+        '<span class="papelchip" style="background:' + p.chip[0] + ';color:' + p.chip[1] + '">' + p.nome + '</span>' +
+        '<small>' + (j.vivo ? 'sobreviveu' : 'morreu') + '</small></div>';
     }).join('');
-    var frase = c ? (um() ? 'O assassino foi descoberto.' : 'Todos os assassinos foram descobertos.') : (um() ? 'Não sobrou gente bastante para detê-lo.' : 'Não sobrou gente bastante para detê-los.');
-    return [c ? 'dia' : 'noite', (c ? video('confete.mp4', 'vitoria_cidadaos.jpg', '', 'loop') : video('ataque.mp4', 'ataque_poster.jpg', '', 'loop data-som')) + '<div class="corpo"><div><p class="rotulo">Fim de jogo · ' + S.g.noite + (S.g.noite === 1 ? ' noite' : ' noites') + '</p>' +
-      '<h1 tabindex="-1" style="font-size:40px;color:' + (c ? '#146b34' : '#ff7a7a') + '">' + (c ? 'A cidade venceu!' : (um() ? 'O assassino venceu!' : 'Os assassinos venceram!')) + '</h1>' +
+    var frase = bobo ? 'Ele fez de tudo para ser condenado. E a cidade caiu direitinho.' : c ? (um() ? 'O assassino foi descoberto.' : 'Todos os assassinos foram descobertos.') : (um() ? 'Não sobrou gente bastante para detê-lo.' : 'Não sobrou gente bastante para detê-los.');
+    return [c ? 'dia' : 'noite', (bobo ? festaCena() : c ? video('confete.mp4', 'vitoria_cidadaos.jpg', '', 'loop') : video('ataque.mp4', 'ataque_poster.jpg', '', 'loop data-som')) + '<div class="corpo"><div><p class="rotulo">Fim de jogo · ' + S.g.noite + (S.g.noite === 1 ? ' noite' : ' noites') + '</p>' +
+      '<h1 tabindex="-1" style="font-size:40px;color:' + (bobo ? '#ff7ad9' : c ? '#146b34' : '#ff7a7a') + '">' + (bobo ? 'O Bobo venceu!' : c ? 'A cidade venceu!' : (um() ? 'O assassino venceu!' : 'Os assassinos venceram!')) + '</h1>' +
       '<p style="margin-top:6px">' + frase + ' Veja quem era quem:</p></div>' +
-      '<div class="grade">' + lista + '</div>' + placarHtml() + resumoHtml() + '<div class="cresce"></div>' + btn('denovo', 'Jogar de novo') + btn('trocar', online() ? 'Voltar para a sala' : 'Trocar jogadores', 'sec') + '</div>'];
+      '<div class="quemera">' + lista + '</div>' + placarHtml() + resumoHtml() + '<div class="cresce"></div>' + btn('denovo', 'Jogar de novo') + btn('trocar', online() ? 'Voltar para a sala' : 'Trocar jogadores', 'sec') + '</div>'];
   }
 };
 
 /* ---------- como jogar (painel por cima de qualquer tela) ---------- */
 var REGRAS = [
   ['O objetivo', 'Um assassino (ou dois, com 8 jogadores) se esconde entre os moradores. A cidade vence se eliminar todos os assassinos. Os assassinos vencem quando ficam em número igual ao dos outros.'],
-  ['Os papéis', '<b>Assassino:</b> toda noite escolhe uma vítima. De dia, finge ser inocente.<br><b>Médico:</b> toda noite protege alguém do ataque (pode se proteger, mas não duas noites seguidas).<br><b>Investigador:</b> toda noite descobre se alguém saiu de casa. Quem sai é assassino ou médico.<br><b>Vingador:</b> se for eliminado, leva alguém junto.<br><b>Inocente:</b> não age à noite; debate e vota.'],
+  ['Os papéis', '<b>Assassino:</b> toda noite escolhe uma vítima. De dia, finge ser inocente.<br><b>Médico:</b> toda noite protege alguém do ataque (pode se proteger, mas não duas noites seguidas).<br><b>Investigador:</b> toda noite descobre se alguém saiu de casa. Quem sai é assassino ou médico.<br><b>Inocente:</b> não age à noite; debate e vota.<br><br><b>Papéis extras</b> (sorteados a cada partida: 1 com até 6 jogadores, 2 com 7 ou 8):<br><b>Vingador:</b> se for eliminado, leva alguém junto.<br><b>Anjo:</b> uma vez na partida, traz de volta alguém que morreu.<br><b>Policial:</b> uma vez na partida, prende alguém à noite: o preso não age e não pode morrer.<br><b>Bobo:</b> joga sozinho e vence se for condenado no julgamento.<br><br>O investigador vê quem saiu de casa: assassino, médico, policial e anjo saem.'],
   ['A noite', 'Todo mundo escolhe alguém em segredo, até quem não tem poder, para ninguém se entregar pelo tempo de tela. Depois vem o ataque.'],
-  ['O dia', '1. A cidade descobre quem morreu e a carta da vítima é revelada.<br>2. Uma pista dá álibi a alguém que com certeza não é assassino.<br>3. Debate com tempo marcado: acuse, defenda, minta.<br>4. Cada um acusa alguém em segredo. O mais acusado vai a julgamento (empate: ninguém).<br>5. O acusado tem 20 segundos de defesa.<br>6. A cidade vota culpado ou inocente. Empate absolve. Condenado sai e sua carta é revelada.'],
-  ['Mesa de conversa (online)', 'No debate, peça a palavra e fale por 30 segundos (voz ou chat). Toque em alguém para <b>acusar com um motivo</b>: o acusado ganha a palavra em seguida para se defender. Apoie ou discorde das acusações, <b>diga qual é seu papel</b> (mentir vale, mas mudar de versão chama atenção), <b>conte o que investigou</b>, reaja (Mentira!, Prova!) e <b>cochiche</b> em segredo. Todos veem que houve cochicho, só não o que foi dito.'],
+  ['O dia', '1. A cidade descobre quem morreu. Se a opção estiver ligada, a carta da vítima é revelada; senão, só no fim.<br>2. Uma pista dá álibi a alguém que com certeza não é assassino.<br>3. Debate com tempo marcado: acuse, defenda, minta.<br>4. Cada um acusa alguém em segredo. O mais acusado vai a julgamento (empate: ninguém).<br>5. O acusado tem 20 segundos de defesa.<br>6. A cidade vota culpado ou inocente. Empate absolve. Condenado sai e sua carta é revelada.'],
   ['Modo TV', 'Quer jogar na sala? Crie a sala no celular. Na TV (ou num notebook ligado nela), abra o jogo, digite o código e toque em <b>Usar esta tela como TV</b>. A TV mostra a noite, as mortes, as cartas reveladas, o debate e os votos; cada celular fica só com o que é secreto: sua carta, sua ação e seu voto.'],
-  ['Eventos', 'A partir da segunda noite, às vezes algo muda: <b>Apagão</b> (o médico não age), <b>Tempestade</b> (debate pela metade), <b>Dia de fúria</b> (empate condena) e <b>Carta anônima</b> (um de três nomes é assassino).'],
+  ['Eventos', 'A partir da segunda noite, às vezes algo muda: <b>Apagão</b> (o médico não age), <b>Tempestade</b> (debate pela metade), <b>Dia de fúria</b> (empate condena), <b>Carta anônima</b> (um de três nomes é assassino), <b>Nave</b> (leva alguém por um dia: não vota nem é acusado), <b>Lua de sangue</b> (o médico falha, mas o investigador vê se a pessoa é assassina), <b>Festa na praça</b> (ninguém morre e o debate dura mais) e <b>Testemunha</b> (online: alguém recebe em segredo o que viu, e pode ter se enganado).'],
+  ['Fantasmas (online)', 'Quem morre vira fantasma: continua vendo o debate e, uma vez por dia, pode <b>assombrar</b> um vivo. Aparece um fantasma na pessoa, sem dizer quem assombrou. Pista ou provocação? A cidade decide.'],
   ['Online', 'Um cria a sala e passa o código. Cada um joga no próprio celular. O chat da cidade fecha à noite; os assassinos têm um chat secreto; quem morre conversa no chat dos mortos. Se alguém cair, toque em "Voltar para a sala" no menu.']
 ];
 /* sair da partida a qualquer momento, com confirmação */
@@ -506,6 +554,11 @@ function resumoHtml() {
       if (h.evento === 'apagao') partes.push('Apagão: o médico não saiu.');
       else if (h.protegido != null && !h.salvo) partes.push(esc(med ? med.nome : 'O médico') + ' protegeu ' + n(h.protegido) + '.');
       if (h.investigado != null) partes.push(esc(inv ? inv.nome : 'O investigador') + ' investigou ' + n(h.investigado) + '.');
+      if (h.preso != null) partes.push('O policial prendeu ' + n(h.preso) + (h.bloqueado ? ' e travou o ataque' : '') + '.');
+      if (h.revivido != null) partes.push('O anjo trouxe ' + n(h.revivido) + ' de volta.');
+      if (h.evento === 'festa') partes.push('Festa na praça: ninguém atacou.');
+      if (h.evento === 'lua') partes.push('Lua de sangue.');
+      if (h.abduzido != null) partes.push('A nave levou ' + n(h.abduzido) + ' por um dia.');
       return '<li><b>Noite ' + h.n + '</b> ' + partes.join(' ') + '</li>';
     }
     if (h.t === 'juri') return '<li><b>Dia ' + h.n + '</b> ' + n(h.reu) + ' foi a julgamento e ' + (h.culpado ? 'condenado' : 'absolvido') + ' (' + h.sim + ' × ' + h.nao + ').</li>';
@@ -519,18 +572,19 @@ function placarHtml() {
   var nomes = Object.keys(p).filter(function (k) { return p[k].j > 1 || p[k].v > 0; });
   if (!nomes.length) return '';
   nomes.sort(function (a, b) { return p[b].v - p[a].v || p[b].j - p[a].j; });
-  return '<div class="placar"><p class="rotulo">Placar desta sala</p><ol>' + nomes.map(function (k) {
+  return '<div class="placarsala"><p class="rotulo">Placar desta sala</p><ol>' + nomes.map(function (k) {
     return '<li><span>' + esc(k) + '</span><b>' + p[k].v + ' vitória' + (p[k].v === 1 ? '' : 's') + '</b></li>';
   }).join('') + '</ol></div>';
 }
 /* histórico deste aparelho: só conta quando se sabe quem é você (online ou solo) */
+function venceu(j, v) { if (v === 'bobo') return j.papel === 'bobo'; if (j.papel === 'bobo') return false; return (j.papel === 'vilao') === (v === 'viloes'); }
 function contarHistorico() {
   if (!online() || !S.g || !S.g.vencedor || S.contado === S.chave) return;
   S.contado = S.chave;
   var eu = S.g.jogadores[S.me]; if (!eu) return;
   var h; try { h = JSON.parse(lerLS('historico', '') || '{}'); } catch (e) { h = {}; }
   h.j = (h.j || 0) + 1;
-  var ganhei = (eu.papel === 'vilao') === (S.g.vencedor === 'viloes');
+  var ganhei = venceu(eu, S.g.vencedor);
   if (ganhei) h.v = (h.v || 0) + 1;
   if (eu.papel === 'vilao') { h.aj = (h.aj || 0) + 1; if (ganhei) h.av = (h.av || 0) + 1; }
   gravarLS('historico', JSON.stringify(h));
@@ -625,7 +679,7 @@ var AO_ENTRAR = {
     contarHistorico();
     if (!online()) {
       S.placar = S.placar || {};
-      S.g.jogadores.forEach(function (j) { var p = S.placar[j.nome] || (S.placar[j.nome] = { j: 0, v: 0 }); p.j++; if ((j.papel === 'vilao') === (S.g.vencedor === 'viloes')) p.v++; });
+      S.g.jogadores.forEach(function (j) { var p = S.placar[j.nome] || (S.placar[j.nome] = { j: 0, v: 0 }); p.j++; if (venceu(j, S.g.vencedor)) p.v++; });
       render(false);
     } if (S.g.vencedor === 'cidadaos') Som.vitoria(); Voz.falar(S.g.vencedor === 'cidadaos' ? 'A cidade venceu!' : (um() ? 'O assassino venceu.' : 'Os assassinos venceram.')); }
 };
@@ -648,13 +702,13 @@ var CD = window.CD = {
   S: S, render: render, TELAS: TELAS, ACOES: ACOES, AO_ENTRAR: AO_ENTRAR, SEM_SOM: SEM_SOM, Som: Som,
   PAPEIS: PAPEIS, EVENTOS: EVENTOS, NARRA_NOITE: NARRA_NOITE, NARRA_PISTA: NARRA_PISTA,
   u: { esc: esc, av: av, cena: cena, video: video, btn: btn, J: J, depois: depois, coracao: coracao, pararCoracao: pararCoracao,
-    mostrar: mostrar, texto: texto, vibrar: vibrar, somRevelacao: somRevelacao, eraTexto: eraTexto, lerLS: lerLS, gravarLS: gravarLS, online: online, um: um, limpar: limpar }
+    mostrar: mostrar, texto: texto, venceu: venceu, festaCena: festaCena, vibrar: vibrar, somRevelacao: somRevelacao, eraTexto: eraTexto, lerLS: lerLS, gravarLS: gravarLS, online: online, um: um, limpar: limpar }
 };
 window.__S = S;
 /* guarda as imagens já carregadas na memória: a carta não pisca em branco ao virar nem ao trocar de tela */
 var CACHE_IMG = [];
 function preCarregar() {
-  var nomes = ['carta_verso', 'carta_inocente', 'carta_investigador', 'carta_medico', 'carta_vilao', 'carta_vingador', 'noite', 'dia', 'vitoria_cidadaos', 'vitoria_viloes', 'ataque_poster', 'tempestade_poster'];
+  var nomes = ['carta_verso', 'carta_inocente', 'carta_investigador', 'carta_medico', 'carta_vilao', 'carta_vingador', 'noite', 'dia', 'vitoria_cidadaos', 'vitoria_viloes', 'ataque_poster', 'tempestade_poster', 'carta_anjo', 'carta_policial', 'carta_bobo', 'carta_fantasma', 'festa', 'nave_poster', 'lua_sangue_poster'];
   for (var i = 1; i <= 8; i++) nomes.push('avatar_' + i);
   nomes.forEach(function (n, k) {
     var im = new Image(); im.decoding = 'async'; im.src = A + n + '.jpg';

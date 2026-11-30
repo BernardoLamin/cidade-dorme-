@@ -15,7 +15,7 @@ var PERSONAGENS = [
   { nome: 'Juca', av: 3, jeito: 'ansioso que fala demais e às vezes se enrola' },
   { nome: 'Léo', av: 8, jeito: 'frio e direto, frases curtíssimas' }
 ];
-var NOME_PAPEL = { vilao: 'Assassino', medico: 'Médico', investigador: 'Investigador', inocente: 'Inocente', vingador: 'Vingador' };
+var NOME_PAPEL = { vilao: 'Assassino', medico: 'Médico', investigador: 'Investigador', inocente: 'Inocente', vingador: 'Vingador', anjo: 'Anjo', policial: 'Policial', bobo: 'Bobo' };
 
 /* ---------------- falas prontas ---------------- */
 var F = {
@@ -141,7 +141,9 @@ function aprender(v, mem) {
   if (v.inv) {
     mem.inv[v.inv.alvo] = v.inv.r; mem.investigados[v.inv.alvo] = true;
     var medicoMorto = g.jogadores.some(function (j) { return j.papel === 'medico' && !j.vivo; });
-    if (v.inv.r === 'ficou') mem.susp[v.inv.alvo] = -8;
+    if (v.inv.r === 'assassino') mem.susp[v.inv.alvo] = 20;
+    else if (v.inv.r === 'naoassassino') mem.susp[v.inv.alvo] = -10;
+    else if (v.inv.r === 'ficou') mem.susp[v.inv.alvo] = -8;
     else mem.susp[v.inv.alvo] = Math.max(mem.susp[v.inv.alvo] || 0, medicoMorto ? 12 : 4);
   }
   if (v.carta) v.carta.forEach(function (id) { if (id !== v.me && (mem.susp[id] || 0) > -5) mem.susp[id] = (mem.susp[id] || 0) + 0.15; });
@@ -150,7 +152,7 @@ function aprender(v, mem) {
 function suspeito(v, mem, excluir) {
   var me = v.g.jogadores[v.me], melhor = null, val = -Infinity;
   vivosDe(v).forEach(function (j) {
-    if (j.id === v.me || (excluir && excluir(j))) return;
+    if (j.id === v.me || j.id === v.g.abduzido || (excluir && excluir(j))) return;
     if (me.papel === 'vilao' && j.papel === 'vilao') return;
     var s = (mem.susp[j.id] || 0) + Math.random() * 0.35;
     if (s > val) { val = s; melhor = j.id; }
@@ -180,6 +182,16 @@ function escolherNoite(v, mem) {
     var confiaveis = alvos.slice().sort(function (a, b) { return (mem.susp[a.id] || 0) - (mem.susp[b.id] || 0); });
     return confiaveis[Math.floor(Math.random() * Math.min(3, confiaveis.length))].id;
   }
+  if (me.papel === 'policial') {
+    var top = suspeito(v, mem);
+    return top.id != null && (top.val >= 2 || (g.noite >= 3 && Math.random() < 0.4)) ? top.id : null;
+  }
+  if (me.papel === 'anjo') {
+    if (g.noite < 2 || Math.random() < 0.3) return null;
+    var bons = alvos.filter(function (a) { return a.papel === 'medico' || a.papel === 'investigador' || a.papel === 'policial'; });
+    var ok = alvos.filter(function (a) { return a.papel !== 'vilao' && a.papel !== 'bobo'; });
+    return (bons[0] || ok[0] || { id: null }).id;
+  }
   if (me.papel === 'investigador') {
     var novos = alvos.filter(function (a) { return !mem.investigados[a.id] && g.alibis.indexOf(a.id) < 0; });
     var lista = novos.length ? novos : alvos;
@@ -197,6 +209,7 @@ function escolherAcusacao(v, mem) {
 function escolherJuri(v, mem) {
   var me = v.g.jogadores[v.me], reu = v.rv.acusado, rj = v.g.jogadores[reu];
   if (me.papel === 'vilao') return rj.papel === 'vilao' ? false : Math.random() < 0.8;
+  if (me.papel === 'bobo') return Math.random() < 0.6;
   var s = mem.susp[reu] || 0;
   if (s <= -5) return false;
   if (s >= 3) return true;
@@ -208,13 +221,14 @@ function sistemaPrompt(v, slot) {
   var p = PERSONAGENS[slot.perfil] || PERSONAGENS[0], me = v.g.jogadores[v.me], mem = memoria(slot);
   var parceiro = v.g.jogadores.filter(function (j) { return j.papel === 'vilao' && j.id !== v.me; }).map(function (j) { return j.nome; }).join(' e ');
   var saber = [];
-  Object.keys(mem.inv).forEach(function (k) { saber.push('Você investigou ' + v.g.jogadores[k].nome + ' e a pessoa ' + (mem.inv[k] === 'saiu' ? 'SAIU de casa (é assassino ou médico)' : 'FICOU em casa (não é assassino nem médico)') + '.'); });
+  Object.keys(mem.inv).forEach(function (k) { saber.push('Você investigou ' + v.g.jogadores[k].nome + ' e a pessoa ' + (mem.inv[k] === 'assassino' ? 'É ASSASSINO (você viu sob a lua de sangue)' : mem.inv[k] === 'naoassassino' ? 'NÃO é assassino (você viu sob a lua de sangue)' : mem.inv[k] === 'saiu' ? 'SAIU de casa (é assassino, médico, policial ou anjo)' : 'FICOU em casa (não é assassino)') + '.'); });
   if (me.papel === 'medico' && v.g.ultimaProtecao != null) saber.push('Na última noite você protegeu ' + v.g.jogadores[v.g.ultimaProtecao].nome + '.');
   var objetivo = me.papel === 'vilao'
     ? 'Você quer que a cidade elimine inocentes. Minta com naturalidade, desvie suspeitas, jogue a culpa em outros e nunca admita ser assassino. Você pode até fingir ser o investigador. ' + (parceiro ? 'Seu parceiro assassino é ' + parceiro + ': nunca o acuse e defenda-o com sutileza.' : '')
-    : 'Você quer descobrir o assassino. Use as pistas e desconfie de contradições. ' + (me.papel === 'medico' || me.papel === 'investigador' ? 'Revelar seu papel pode ajudar a cidade, mas te torna alvo; só revele se valer a pena.' : '');
+    : me.papel === 'bobo' ? 'Você é o Bobo e joga sozinho: só vence se a cidade te CONDENAR no julgamento. Pareça suspeito de forma convincente (contradiga-se um pouco, defenda-se mal, acuse sem motivo), mas sem confessar nada e sem dizer que é o Bobo.'
+    : 'Você quer descobrir o assassino. Use as pistas e desconfie de contradições. ' + (me.papel === 'medico' || me.papel === 'investigador' || me.papel === 'policial' || me.papel === 'anjo' ? 'Revelar seu papel pode ajudar a cidade, mas te torna alvo; só revele se valer a pena.' : '');
   return 'Você é ' + me.nome + ', morador da cidade num jogo de dedução social chamado "Cidade Dorme", conversando por chat com pessoas reais. Personalidade: ' + p.jeito + '.\n' +
-    'Regras: à noite o assassino mata alguém; o médico protege uma pessoa; o investigador descobre se alguém "saiu de casa" (assassino e médico saem, os outros ficam); o vingador leva alguém junto quando morre. ' +
+    'Regras: à noite o assassino mata alguém; o médico protege uma pessoa; o investigador descobre se alguém "saiu de casa" (assassino, médico, policial e anjo saem, os outros ficam); o vingador leva alguém junto quando morre; o anjo pode ressuscitar alguém uma vez; o policial pode prender alguém uma noite; o bobo vence sozinho se for condenado. ' +
     'De dia todos debatem; depois cada um acusa alguém em segredo, o mais acusado faz uma defesa e a cidade vota culpado ou inocente.\n' +
     'Seu papel SECRETO: ' + NOME_PAPEL[me.papel] + '. ' + saber.join(' ') + '\n' + objetivo + '\n' +
     'Converse de verdade, como numa roda de amigos: leia as últimas mensagens e responda ao que acabou de ser dito, chamando a pessoa pelo nome. Concorde, discorde, peça explicação ou faça uma pergunta. Não acuse em toda fala e não repita o que já disseram.\n' +
@@ -242,7 +256,8 @@ function falaPronta(v, mem, tipo, extra) {
   if (me.papel === 'investigador') {
     for (var k in mem.inv) {
       var j = g.jogadores[k];
-      if (j.vivo && !mem.fezClaim[k] && (mem.inv[k] === 'saiu' || Math.random() < 0.4)) { mem.fezClaim[k] = true; return preencher(sortear(mem.inv[k] === 'saiu' ? F.claimSaiu : F.claimFicou), j.nome); }
+      var ruim = mem.inv[k] === 'saiu' || mem.inv[k] === 'assassino';
+      if (j.vivo && !mem.fezClaim[k] && (ruim || Math.random() < 0.4)) { mem.fezClaim[k] = true; return preencher(sortear(ruim ? F.claimSaiu : F.claimFicou), j.nome); }
     }
   }
   if (me.papel === 'vilao' && !mem.fakeClaim && g.dia >= 2 && Math.random() < 0.2) {
@@ -333,7 +348,7 @@ Ritmo.rodar = function (api) {
     if (ok === false) { Ritmo.fila.splice(k, 1); k--; }
   }
   if (!x) { if (Ritmo.fila.length) Ritmo.t = setTimeout(function () { Ritmo.rodar(api); }, 3000); return; }
-  var mesa = G.tela === 'debate' && G.mesa && x.tipo !== 'noite' ? G.mesa : null;
+  var mesa = G.tela === 'debate' && G.mesa && G.mesaOn && x.tipo !== 'noite' ? G.mesa : null;
   if (mesa) {
     if (!mesa.fala || mesa.fala.pid !== x.i) {
       if (mesa.fila.indexOf(x.i) < 0) api.hostAcao(x.i, 'palavra', '');
@@ -369,7 +384,7 @@ Ritmo.rodar = function (api) {
 };
 /* às vezes o agente formaliza a suspeita na mesa (uma vez por dia) */
 function acusarNaMesa(api, i, alvo) {
-  var G = api.G(); if (!G || !G.mesa || G.tela !== 'debate' || alvo == null) return;
+  var G = api.G(); if (!G || !G.mesa || !G.mesaOn || G.tela !== 'debate' || alvo == null) return;
   var mem = memoria(G.slots[i]), k = 'acusou' + G.g.dia;
   if (mem[k] || Math.random() > 0.45) return;
   mem[k] = true;
@@ -411,7 +426,7 @@ IA.tick = function (api) {
       if (total > 100) agendar(entre(total * 450, total * 750), function () { if (api.G().tela === 'debate') Ritmo.pedir(api, i, 'debate', null, 1); });
     }
     /* recebeu a palavra (acusado ou na fila) sem nada a dizer: responde à acusação ou passa */
-    if (v.tela === 'debate' && G.mesa && G.mesa.fala && G.mesa.fala.pid === i && uma(mem, 'fala' + G.mesa.fala.ate)) {
+    if (v.tela === 'debate' && G.mesa && G.mesaOn && G.mesa.fala && G.mesa.fala.pid === i && uma(mem, 'fala' + G.mesa.fala.ate)) {
       var acusado = G.mesa.acus.some(function (x) { return x.alvo === i; });
       if (!Ritmo.fila.some(function (x) { return x.i === i; }) && !Ritmo.ocupado) {
         if (acusado) Ritmo.pedir(api, i, 'acusado', null, 4);

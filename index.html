@@ -147,10 +147,10 @@ input.codigo{text-transform:uppercase;letter-spacing:4px}
 .resumo{background:var(--panel);border:3px solid #0b0a17;border-radius:16px;padding:10px 14px}
 .resumo summary{cursor:pointer;font-weight:800;min-height:28px}
 .resumo ul{margin:8px 0 0;padding-left:18px;display:flex;flex-direction:column;gap:6px;font-size:15px;font-weight:600}
-.placar{background:var(--panel);border:3px solid #0b0a17;border-radius:16px;padding:10px 14px}
-.placar ol{margin:6px 0 0;padding-left:20px;display:flex;flex-direction:column;gap:4px}
-.placar li span{display:inline-block;min-width:110px}
-.placar li b{font-weight:800}
+.placarsala{background:var(--panel);border:3px solid #0b0a17;border-radius:16px;padding:10px 14px;color:var(--fg)}
+.placarsala ol{margin:6px 0 0;padding-left:22px;display:flex;flex-direction:column;gap:4px;font-size:16px}
+.placarsala li{display:flex;justify-content:space-between;gap:10px}
+.placarsala li b{font-weight:800;color:#ffc22e}
 .revela{opacity:0;visibility:hidden;transform:scale(.9)}
 .revela.mostra{opacity:1;visibility:visible;transform:none;transition:opacity .35s,transform .35s}
 .pulsa{animation:pulsa 1s infinite}
@@ -271,6 +271,30 @@ body.tv h1.titulo{font-size:clamp(48px,6vw,130px)}
 body.tv .qrtv .qr{width:clamp(200px,20vw,360px);flex-shrink:0}
 .convite{background:#ffc22e;color:#15131f;border:3px solid #0b0a17;border-radius:16px;padding:10px 14px;font-weight:800}
 .convite p{color:#15131f;margin:0}
+.tag.fant{background:#2a8f9c}
+.pessoa.assombra{border-style:dashed;border-color:#2a8f9c;background:#e4f7f8}
+.fantbox{display:flex;gap:12px;align-items:center;background:#15132b;color:#fbeed6;border:3px solid #0b0a17;border-radius:16px;padding:10px}
+.fantbox img{width:56px;border-radius:8px;border:2px solid #0b0a17}.fantbox b{font-size:17px;color:#9ff0f6}.fantbox p{color:#c9c3ea;font-size:14px;margin:2px 0 0}
+.testbox{background:#ffc22e;color:#15131f;border:3px solid #0b0a17;border-radius:14px;padding:8px 12px;font-size:14px;font-weight:700}
+.cartao.milagre{background:#fff7d6;border-color:#b8860b}.cartao.preso{background:#e6f2ff}
+.cena.festa{position:relative;overflow:hidden;background:#2a0e1e}
+.cena.festa::before{content:'';position:absolute;inset:-6%;background:url(assets/festa.jpg) center 30%/cover;animation:festazoom 16s ease-in-out infinite alternate}
+.cena.festa .fogo{position:absolute;inset:0;background:radial-gradient(circle at 28% 18%,rgba(255,214,90,.55),transparent 22%),radial-gradient(circle at 70% 14%,rgba(160,140,255,.5),transparent 20%);mix-blend-mode:screen;animation:fogos 2.6s ease-in-out infinite}
+.cena.festa i{position:absolute;top:-8%;width:8px;height:14px;border-radius:2px;opacity:.9;animation:confete linear infinite}
+@keyframes festazoom{from{transform:scale(1)}to{transform:scale(1.08) translateY(-1%)}}
+@keyframes fogos{0%,100%{opacity:.15}45%{opacity:.9}55%{opacity:.4}}
+@keyframes confete{0%{transform:translateY(0) rotate(0)}100%{transform:translateY(115vh) rotate(540deg)}}
+@media (prefers-reduced-motion:reduce){.cena.festa::before,.cena.festa .fogo,.cena.festa i{animation:none}.cena.festa i{display:none}}
+button.ficha{background:none;border:3px dashed #2a8f9c;border-radius:14px;padding:6px 4px;font:inherit;font-size:12px;font-weight:800;color:inherit}
+.quemera{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.quemera .papel{flex-direction:column;justify-content:center;text-align:center;gap:4px;padding:12px 8px;min-width:0}
+.quemera .papel .av{width:64px;height:64px}
+.quemera .papel b{font-size:17px;line-height:1.15;overflow-wrap:anywhere;color:var(--fg)}
+.quemera .papel small{font-size:12px;font-weight:700;color:var(--muted)}
+.quemera .papel.ganhou{box-shadow:0 0 0 3px #ffc22e inset}
+.papelchip{display:inline-block;font-size:13px;font-weight:800;border-radius:999px;padding:3px 12px;border:2px solid #0b0a17;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+body.tv .quemera{grid-template-columns:repeat(4,minmax(0,1fr))}
+@media (min-width:600px){.quemera{grid-template-columns:repeat(3,minmax(0,1fr))}}
 </style>
 </head>
 <body class="noite">
