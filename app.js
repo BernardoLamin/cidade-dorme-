@@ -733,5 +733,12 @@ function preCarregar() {
     CACHE_IMG.push(im);
   });
 }
-CD.iniciar = function () { preCarregar(); render(false); };
+/* guarda o jogo no celular para abrir rápido (não liga em testes locais, a menos que peçam ?sw=1) */
+function registrarSW() {
+  if (!('serviceWorker' in navigator)) return;
+  var local = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+  if (local && !/[?&]sw=1/.test(location.search)) return;
+  try { navigator.serviceWorker.register('sw.js').catch(function () {}); } catch (e) {}
+}
+CD.iniciar = function () { preCarregar(); render(false); registrarSW(); };
 })();

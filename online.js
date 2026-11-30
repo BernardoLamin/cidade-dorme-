@@ -1126,13 +1126,20 @@ CD.rede = {
     try { if (Rede.peer) Rede.peer.destroy(); } catch (e) {}
     var op = { debug: 0 };
     try { var q = new URLSearchParams(location.search).get('peer'); if (q) { var pp = q.split(':'); op = { host: pp[0], port: Number(pp[1]) || 9000, path: '/', secure: false, debug: 0 }; } } catch (e) {}
-    var p; try { p = new Peer(op); } catch (e) { pronto(false); return; }
-    Rede.peer = p;
-    var t = setTimeout(function () { pronto(false); }, 12000);
-    p.on('open', function () { clearTimeout(t); pronto(true); });
-    p.on('call', function (call) { if (CD.Mic) CD.Mic.chamadaRecebida(call); else call.close(); });
-    p.on('disconnected', function () { if (!p.destroyed) { try { p.reconnect(); } catch (e) {} } });
-    p.on('error', function () {});
+    /* busca o servidor de apoio (TURN) para a voz funcionar no 4G; sem ele, segue só com STUN */
+    var ice = [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun.relay.metered.ca:80' }];
+    var criar = function (extra) {
+      if (extra && extra.length) op.config = { iceServers: ice.concat(extra) };
+      var p; try { p = new Peer(op); } catch (e) { pronto(false); return; }
+      Rede.peer = p;
+      var t = setTimeout(function () { pronto(false); }, 12000);
+      p.on('open', function () { clearTimeout(t); pronto(true); });
+      p.on('call', function (call) { if (CD.Mic) CD.Mic.chamadaRecebida(call); else call.close(); });
+      p.on('disconnected', function () { if (!p.destroyed) { try { p.reconnect(); } catch (e) {} } });
+      p.on('error', function () {});
+    };
+    if (Rede.ice) { criar(Rede.ice); return; }
+    post({ acao: 'turn' }, 4000).then(function (r) { Rede.ice = (r && r.ice) || []; criar(Rede.ice); }, function () { criar([]); });
   },
   avisarVoz: function (on) {
     var peer = Rede.peer && Rede.peer.open ? Rede.peer.id : '';
