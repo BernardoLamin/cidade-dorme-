@@ -240,7 +240,7 @@ function clienteMsg(d) {
 
 /* ================= anfitrião ================= */
 function novoG(rede) {
-  return { rede: rede, codigo: '', fase: 'lobby', tela: 'lobby', slots: [], nA: 1, minutos: 3, mesaOn: false, revelar: S.revelar !== false, vingador: S.vingador !== false, eventos: S.eventos !== false, ultimasOn: S.ultimasOn !== false, alibiOn: S.alibiOn !== false, fantOn: S.fantOn !== false, dueloOn: S.dueloOn !== false, g: null, mesa: null,
+  return { rede: rede, codigo: '', fase: 'lobby', tela: 'lobby', slots: [], nA: 1, minutos: 3, mesaOn: false, revelar: S.revelar !== false, vingador: S.vingador !== false, eventos: S.eventos !== false, ultimasOn: S.ultimasOn !== false, inv2: S.inv2 !== false, alibiOn: S.alibiOn !== false, fantOn: S.fantOn !== false, dueloOn: S.dueloOn !== false, g: null, mesa: null,
     prontos: {}, feitos: {}, invs: {}, juri: {}, pulados: {}, revelados: {}, chat: [], chatSeq: 0, seq: 0, virada: false, vingou: false, manha: [] };
 }
 function slotHost() { return { nome: S.nomeOnline || 'Você', token: S.token, local: true, online: true, bot: false, av: S.meuAv }; }
@@ -361,7 +361,7 @@ function pendentes() {
 function sanitizar(pid) {
   var g = JSON.parse(JSON.stringify(G.g)), me = g.jogadores[pid], fim = G.tela === 'fim';
   g.jogadores.forEach(function (j) {
-    var conhecido = fim || j.id === pid || G.revelados[j.id] || (G.tela === 'revelacao' && G.rev && G.rev.id === j.id) || (me && me.papel === 'vilao' && j.papel === 'vilao');
+    var conhecido = fim || j.id === pid || G.revelados[j.id] || (G.tela === 'revelacao' && G.rev && G.rev.id === j.id) || (me && me.papel === 'vilao' && j.papel === 'vilao') || (me && me.papel === 'investigador' && j.papel === 'investigador');
     if (!conhecido) j.papel = 'oculto';
   });
   var parEsc = null;
@@ -370,11 +370,17 @@ function sanitizar(pid) {
   if (g.votos) Object.keys(g.votos).forEach(function (k) { g.votos[k] = g.votos[k] == null ? null : -1; });
   if (!me || me.papel !== 'medico') g.ultimaProtecao = null;
   if (!fim) g.hist = [];
+  /* caderno da dupla, cruzamento e denúncia: só os investigadores veem (a denúncia também chega ao policial) */
+  var ehInv = me && me.papel === 'investigador';
+  if (!fim && !ehInv) { g.caderno = []; g.cruzou = null; }
+  if (!fim && !ehInv) g.denuncia = me && me.papel === 'policial' && me.vivo && g.denuncia ? { alvo: g.denuncia.alvo, n: g.denuncia.n } : (g.denuncia ? { usada: true } : null);
+  if (ehInv && G.g.acoes && G.g.acoes.invs) g.acoes.invs = JSON.parse(JSON.stringify(G.g.acoes.invs));
   return g;
 }
 function canaisVisiveis(pid) {
   var c = ['cidade'], j = G.g && G.g.jogadores[pid];
   if (j && j.papel === 'vilao') c.push('assassinos');
+  if (j && j.papel === 'investigador' && Motor.dupla(G.g)) c.push('investigacao');
   if (j && !j.vivo) c.push('mortos');
   return c;
 }
@@ -383,8 +389,9 @@ function diaAberto() {
 }
 function podeEscrever(pid) {
   var j = G.g && G.g.jogadores[pid];
-  if (!j || G.tela === 'fim') return { cidade: true, assassinos: !!(j && j.papel === 'vilao'), mortos: !!(j && !j.vivo) };
-  return { cidade: j.vivo && diaAberto(), assassinos: j.papel === 'vilao' && j.vivo, mortos: !j.vivo };
+  var inv = !!(j && j.papel === 'investigador' && G.g && Motor.dupla(G.g));
+  if (!j || G.tela === 'fim') return { cidade: true, assassinos: !!(j && j.papel === 'vilao'), mortos: !!(j && !j.vivo), investigacao: inv };
+  return { cidade: j.vivo && diaAberto(), assassinos: j.papel === 'vilao' && j.vivo, mortos: !j.vivo, investigacao: inv && j.vivo };
 }
 function restante() {
   if (G.tela !== 'debate' && G.tela !== 'defesa' && G.tela !== 'ultimas') return G.total || 0;
@@ -424,7 +431,7 @@ function viewFor(pid) {
 function comecarJogo() {
   if (G.slots.length < 8) G.nA = 1;
   G.contado = false;
-  G.g = Motor.novoJogo(G.slots.map(function (s) { return s.nome; }), null, G.nA, G.vingador); G.g.semFant = G.fantOn === false;
+  G.g = Motor.novoJogo(G.slots.map(function (s) { return s.nome; }), null, G.nA, G.vingador, G.inv2 !== false); G.g.semFant = G.fantOn === false;
   G.fase = 'cartas'; G.tela = 'cartas';
   G.prontos = {}; G.feitos = {}; G.invs = {}; G.juri = {}; G.pulados = {}; G.revelados = {};
   G.rn = G.rv = G.rj = G.rev = null; G.pista = null; G.carta = null; G.fila = null; G.virada = false; G.vingou = false; G.manha = [];
@@ -450,10 +457,10 @@ function abrirUltimas(id, origem) {
   var s = G.slots[id];
   G.ultimas = { id: id, origem: origem, texto: null, suspeito: null };
   if (G.ultimasOn === false || (s && !s.bot && !s.local && !s.online)) { revelar(id, origem); return; }
-  G.fase = 'publico'; G.tela = 'ultimas'; G.total = 20; G.inicio = Date.now();
-  /* segue sozinho: 20 s sem recado, ou 7 s depois do recado */
+  G.fase = 'publico'; G.tela = 'ultimas'; G.total = 45; G.inicio = Date.now();
+  /* segue sozinho: 45 s sem recado, ou 7 s depois do recado */
   var marca = G.inicio;
-  setTimeout(function () { if (G && G.tela === 'ultimas' && G.inicio === marca && G.ultimas.texto == null) { revelar(id, origem); transmitir(); } }, 21000);
+  setTimeout(function () { if (G && G.tela === 'ultimas' && G.inicio === marca && G.ultimas.texto == null) { revelar(id, origem); transmitir(); } }, 46000);
 }
 function seguirUltimas() {
   var marca = G.inicio;
@@ -594,11 +601,11 @@ function hostAcao(pid, act, v, sel) {
     case 'aposEvento': if (G.tela === 'evento') avancarManha(); break;
     case 'irVotar': if (G.tela === 'debate') { G.fase = 'voto'; G.feitos = {}; g.votos = {}; } break;
     case 'votar':
-      if (G.fase === 'voto' && Motor.podeVotar(g, pid) && !G.feitos[pid] && (num == null || (num !== pid && vivo(num) && num !== g.abduzido))) {
+      if (G.fase === 'voto' && Motor.podeVotar(g, pid) && !G.feitos[pid] && (num == null || (num !== pid && Motor.acusavel(g, num)))) {
         Motor.votar(g, pid, num); G.feitos[pid] = true; checarFase();
       }
       break;
-    case 'defesa': if (G.tela === 'resultadoVoto' && G.rv.acusado != null) { G.total = 20; G.inicio = Date.now(); G.tela = 'defesa'; } break;
+    case 'defesa': if (G.tela === 'resultadoVoto' && G.rv.acusado != null) { G.total = 60; G.inicio = Date.now(); G.tela = 'defesa'; } break;
     case 'irJulgar': if (G.tela === 'defesa') { G.fase = 'juri'; G.juri = {}; G.pulados = {}; } break;
     case 'jurar':
       if (G.fase === 'juri' && Motor.podeVotar(g, pid) && pid !== G.rv.acusado && !(pid in G.juri) && typeof sel === 'boolean') { G.juri[pid] = sel; checarFase(); }
@@ -615,6 +622,15 @@ function hostAcao(pid, act, v, sel) {
       break;
     case 'aposUltimas': if (G.tela === 'ultimas') revelar(G.ultimas.id, G.ultimas.origem); break;
     case 'aposCena': if (G.tela === 'cena') avancarManha(); break;
+    case 'denunciar':
+      var dv = Number(v);
+      if (g && Motor.dupla(g) && g.jogadores[pid] && g.jogadores[pid].papel === 'investigador' && vivo(pid) && !g.denuncia && vivo(dv) && dv !== pid && G.fase !== 'lobby' && G.tela !== 'fim') {
+        var pol = Motor.vivos(g).filter(function (j) { return j.papel === 'policial'; })[0];
+        g.denuncia = { alvo: dv, n: g.dia, de: pid, policia: !!pol };
+        if (pol) chatSistema('investigacao', nomeSlot(pid) + ' mandou a denúncia à polícia: ' + nomeSlot(dv) + '. Só o policial vai saber.');
+        else { chatSistema('investigacao', nomeSlot(pid) + ' fez a denúncia: ' + nomeSlot(dv) + '. Sem policial na cidade, ela vai a público.'); chatSistema('cidade', 'Denúncia anônima chegou à praça: a investigação aponta ' + nomeSlot(dv) + '.'); }
+      }
+      break;
     case 'anoitecer': if (G.tela === 'resultadoVoto' && G.rv.acusado == null) abrirNoite(); break;
     case 'pular': pularOffline(); break;
     default: ok = mesaAcao(pid, act, String(v == null ? '' : v));
@@ -757,7 +773,7 @@ function cochichar(pid, para, texto) {
 function chatEnviar(pid, canal, texto, sistema, origem) {
   if (!G) return;
   texto = String(texto).replace(/\s+/g, ' ').trim().slice(0, 220);
-  if (!texto || ['cidade', 'assassinos', 'mortos'].indexOf(canal) < 0) return;
+  if (!texto || ['cidade', 'assassinos', 'mortos', 'investigacao'].indexOf(canal) < 0) return;
   if (!sistema && !podeEscrever(pid)[canal]) return;
   var s = sistema ? null : G.slots[pid];
   var m = { id: ++G.chatSeq, canal: canal, de: sistema ? -1 : pid, nome: s ? s.nome : '', texto: texto, bot: !!(s && s.bot), sis: !!sistema };
@@ -970,9 +986,16 @@ function fichasHtml() {
   var fantasma = false;
   var h = '';
   if (eu && !eu.vivo) h += '<div class="fantbox"><img src="assets/carta_fantasma.jpg" alt=""><div><b>Você é um fantasma</b><p>' + (Motor.fantasmaPode(g, S.me) ? 'Acompanhe o debate. Uma vez na partida, à noite, você pode voltar e acompanhar alguém. A cidade recebe o que você viu, sem saber quem foi.' : 'Você já voltou do além. Agora só observa.') + '</p></div></div>';
+  if (eu && eu.vivo && eu.papel === 'investigador' && Motor.dupla(g)) {
+    var den = g.denuncia;
+    h += '<div class="invbox">' + (u.cadernoHtml() || '<span class="caderno"><b>Caderno da investigação</b><span>Ainda vazio.</span></span>') +
+      (den ? '<p class="aviso">Denúncia ' + (den.policia ? 'enviada à polícia' : 'feita em público') + ': <b>' + esc(pessoaNome(den.alvo)) + '</b>.</p>'
+        : (S.denAberto ? '<p class="rotulo">Denunciar quem? (1 vez na partida)</p><div class="linha">' + Motor.vivos(g).filter(function (x) { return x.id !== S.me; }).map(function (x) { return '<button type="button" class="seg" data-act="denunciar" data-v="' + x.id + '">' + esc(x.nome) + '</button>'; }).join('') + '</div>'
+          : '<button type="button" class="btn sec mini" data-act="denAbrir">Denunciar à polícia</button>')) + '</div>';
+  }
   if (S.testemunho && eu && eu.vivo) h += '<div class="testbox"><b>Só você vê:</b> ontem à noite você viu ' + esc(pessoaNome(S.testemunho.alvo)) + (S.testemunho.emCasa ? ' em casa.' : ' saindo de casa.') + ' (pode ter se enganado)</div>';
   h += '<div class="fichas">' + g.jogadores.map(function (j) {
-    var tags = (j.vivo && g.alibis.indexOf(j.id) >= 0 ? '<small class="tag">álibi</small>' : '') + (fant[j.id] ? '<small class="tag fant">assombrado' + (fant[j.id] > 1 ? ' ×' + fant[j.id] : '') + '</small>' : '') + (g.abduzido === j.id ? '<small class="tag diz">na nave</small>' : '');
+    var tags = (j.vivo && g.alibis.indexOf(j.id) >= 0 ? '<small class="tag">álibi</small>' : '') + (fant[j.id] ? '<small class="tag fant">assombrado' + (fant[j.id] > 1 ? ' ×' + fant[j.id] : '') + '</small>' : '') + (g.abduzido === j.id ? '<small class="tag diz">na nave</small>' : '') + (g.imune === j.id ? '<small class="tag voltou">voltou dos mortos · imune hoje</small>' : '');
     if (fantasma && j.vivo) return '<button type="button" class="ficha assombra" data-act="assombrar" data-v="' + j.id + '" aria-label="Assombrar ' + esc(j.nome) + '">' + av(j.id) + esc(j.nome) + tags + '</button>';
     return '<div class="ficha' + (j.vivo ? '' : ' fora') + '">' + av(j.id, j.vivo ? '' : 'fora') + esc(j.nome) + tags + '</div>';
   }).join('') + '</div>';
@@ -1019,6 +1042,7 @@ setInterval(function () {
 var MESA_UI = {
   mAlvo: function (v) { var i = Number(v); S.mesaAlvo = S.mesaAlvo === i ? null : i; atualizarMesa(); },
   mFechar: function () { S.mesaAlvo = null; atualizarMesa(); },
+  denAbrir: function () { S.denAberto = !S.denAberto; CD.render(false); },
   mCochichar: function (v) { S.cochPara = Number(v); S.chatCanal = 'cidade'; S.mesaAlvo = null; atualizarMesa(); abrirChat(true); }
 };
 
@@ -1211,7 +1235,7 @@ var api = {
 CD.api = api;
 
 /* ================= interface do chat ================= */
-var CANAIS = { cidade: 'Cidade', assassinos: 'Assassinos', mortos: 'Mortos' };
+var CANAIS = { cidade: 'Cidade', assassinos: 'Assassinos', investigacao: 'Investigação', mortos: 'Mortos' };
 var chat = null;
 function montarChat() {
   if (chat) return;

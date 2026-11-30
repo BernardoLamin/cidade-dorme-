@@ -151,6 +151,8 @@ var ESPIA_R = { vulto: 'viu um VULTO saindo da casa (pista fraca, pode ser engan
 function aprender(v, mem) {
   var g = v.g;
   g.alibis.forEach(function (id) { mem.susp[id] = -10; });
+  /* quem foi atacado à noite (e voltou com o anjo) com certeza não é assassino */
+  g.jogadores.forEach(function (j) { if (j.atacado && j.vivo) mem.susp[j.id] = -10; });
   if (v.inv && ESPIA_R[v.inv.r]) {
     mem.espiou = mem.espiou || {}; mem.espiou[v.inv.alvo] = v.inv.r;
     if (v.inv.r === 'vulto') mem.susp[v.inv.alvo] = (mem.susp[v.inv.alvo] || 0) + 3;
@@ -163,6 +165,12 @@ function aprender(v, mem) {
     else if (v.inv.r === 'ficou') mem.susp[v.inv.alvo] = -8;
     else mem.susp[v.inv.alvo] = Math.max(mem.susp[v.inv.alvo] || 0, medicoMorto ? 12 : 4);
   }
+  /* caderno da dupla de investigadores: o que o parceiro descobriu vale como se fosse seu */
+  (g.caderno || []).forEach(function (c) {
+    if (mem.inv[c.alvo] === c.r) return;
+    mem.inv[c.alvo] = c.r; mem.investigados[c.alvo] = true;
+    if (c.r === 'assassino') mem.susp[c.alvo] = 20; else if (c.r === 'naoassassino' || c.r === 'ficou') mem.susp[c.alvo] = -8; else mem.susp[c.alvo] = Math.max(mem.susp[c.alvo] || 0, 4);
+  });
   if (v.carta) v.carta.forEach(function (id) { if (id !== v.me && (mem.susp[id] || 0) > -5) mem.susp[id] = (mem.susp[id] || 0) + 0.15; });
   /* pista da cena e últimas palavras pesam um pouco, uma vez por dia */
   if (v.cena && !mem['cena' + g.dia]) { mem['cena' + g.dia] = true; v.cena.quem.forEach(function (id) { if (id !== v.me && (mem.susp[id] || 0) > -5) mem.susp[id] = (mem.susp[id] || 0) + 1; }); }
@@ -172,7 +180,7 @@ function aprender(v, mem) {
 function suspeito(v, mem, excluir) {
   var me = v.g.jogadores[v.me], melhor = null, val = -Infinity;
   vivosDe(v).forEach(function (j) {
-    if (j.id === v.me || j.id === v.g.abduzido || (excluir && excluir(j))) return;
+    if (j.id === v.me || j.id === v.g.abduzido || j.id === v.g.imune || (excluir && excluir(j))) return;
     if (me.papel === 'vilao' && j.papel === 'vilao') return;
     var s = (mem.susp[j.id] || 0) + Math.random() * 0.35;
     if (s > val) { val = s; melhor = j.id; }
@@ -206,6 +214,7 @@ function escolherNoite(v, mem) {
     return confiaveis[Math.floor(Math.random() * Math.min(3, confiaveis.length))].id;
   }
   if (me.papel === 'policial') {
+    if (g.denuncia && g.denuncia.alvo != null && alvos.some(function (a) { return a.id === g.denuncia.alvo; }) && Math.random() < 0.8) return g.denuncia.alvo;
     var top = suspeito(v, mem);
     return top.id != null && (top.val >= 2 || (g.noite >= 3 && Math.random() < 0.4)) ? top.id : null;
   }
@@ -216,6 +225,9 @@ function escolherNoite(v, mem) {
     return (bons[0] || ok[0] || { id: null }).id;
   }
   if (me.papel === 'investigador') {
+    /* dupla: às vezes segue o parceiro para cruzar as pistas */
+    var pe = null; Object.keys((g.acoes && g.acoes.invs) || {}).forEach(function (k) { if (Number(k) !== v.me) pe = g.acoes.invs[k]; });
+    if (pe != null && !g.cruzarUsado && mem.inv[pe] !== 'assassino' && alvos.some(function (a) { return a.id === pe; }) && Math.random() < 0.5) return pe;
     var novos = alvos.filter(function (a) { return !mem.investigados[a.id] && g.alibis.indexOf(a.id) < 0; });
     var lista = novos.length ? novos : alvos;
     return lista.slice().sort(function (a, b) { return (mem.susp[b.id] || 0) + Math.random() - (mem.susp[a.id] || 0) - Math.random(); })[0].id;
@@ -249,6 +261,8 @@ function sistemaPrompt(v, slot) {
   var saber = [];
   Object.keys(mem.espiou || {}).forEach(function (k) { saber.push('Você espiou pela janela a casa de ' + v.g.jogadores[k].nome + ' e ' + ESPIA_R[mem.espiou[k]] + '.'); });
   Object.keys(mem.inv).forEach(function (k) { saber.push('Você investigou ' + v.g.jogadores[k].nome + ' e a pessoa ' + (mem.inv[k] === 'assassino' ? 'É ASSASSINO (você viu sob a lua de sangue)' : mem.inv[k] === 'naoassassino' ? 'NÃO é assassino (você viu sob a lua de sangue)' : mem.inv[k] === 'saiu' ? 'SAIU de casa (é assassino, médico, policial ou anjo)' : 'FICOU em casa (não é assassino)') + '.'); });
+  var pInv = me.papel === 'investigador' ? v.g.jogadores.filter(function (j) { return j.papel === 'investigador' && j.id !== v.me; })[0] : null;
+  if (pInv) saber.push('Você faz dupla com o outro investigador, ' + pInv.nome + (pInv.vivo ? '' : ' (já morreu)') + '; vocês têm um chat secreto e um caderno de pistas em comum.');
   if (me.papel === 'medico' && v.g.ultimaProtecao != null) saber.push('Na última noite você protegeu ' + v.g.jogadores[v.g.ultimaProtecao].nome + '.');
   var objetivo = me.papel === 'vilao'
     ? 'Você quer que a cidade elimine inocentes. Minta com naturalidade, desvie suspeitas, jogue a culpa em outros e nunca admita ser assassino. Você pode até fingir ser o investigador. ' + (parceiro ? 'Seu parceiro assassino é ' + parceiro + ': nunca o acuse e defenda-o com sutileza.' : '')
@@ -272,6 +286,7 @@ function contexto(v, api, situacao) {
     'Vivos: ' + vivosDe(v).map(function (j) { return j.nome; }).join(', ') + '.\n' +
     (mortos.length ? 'Mortos: ' + mortos.map(function (j) { return j.nome + (j.papel !== 'oculto' ? ' (era ' + NOME_PAPEL[j.papel] + ')' : ''); }).join(', ') + '.\n' : '') +
     (g.alibis.length ? 'Têm álibi confirmado (não são assassinos): ' + g.alibis.map(function (i) { return g.jogadores[i].nome; }).join(', ') + '.\n' : '') +
+    (g.jogadores.some(function (j) { return j.atacado && j.vivo; }) ? 'Foram atacados pelos assassinos e voltaram com o anjo (com certeza NÃO são assassinos, não acuse): ' + g.jogadores.filter(function (j) { return j.atacado && j.vivo; }).map(function (j) { return j.nome; }).join(', ') + '.\n' : '') +
     (v.carta && g.evento === 'carta' ? 'Carta anônima de hoje: um destes três é assassino: ' + v.carta.map(function (i) { return g.jogadores[i].nome; }).join(', ') + '.\n' : '') +
     'Conversa recente:\n' + (linhas.length ? linhas.join('\n') : '(ninguém falou ainda)') + '\n\nSituação: ' + situacao + '\nEscreva sua próxima mensagem.';
 }
@@ -282,6 +297,11 @@ function falaPronta(v, mem, tipo, extra) {
   if (tipo === 'defesaOutro') return sortear(F.defesaOutro);
   if (tipo === 'noite') return preencher(sortear(F.noiteParceiro), g.jogadores[extra].nome);
   if (tipo === 'secreto') { var sa = mem.alvoParceiro != null && g.jogadores[mem.alvoParceiro].vivo ? mem.alvoParceiro : suspeito(v, mem).id; return preencher(sortear(mem.alvoParceiro != null ? F.secretoOk : F.secreto), sa != null ? g.jogadores[sa].nome : 'alguém'); }
+  if (tipo === 'invest') {
+    var ult = (g.caderno || []).filter(function (c) { return c.de === v.me; }).slice(-1)[0];
+    if (ult && !mem.fezClaim['ci' + ult.n]) { mem.fezClaim['ci' + ult.n] = true; return 'Investiguei ' + g.jogadores[ult.alvo].nome + ': ' + { saiu: 'saiu de casa.', ficou: 'ficou em casa.', assassino: 'É assassino!', naoassassino: 'não é assassino.' }[ult.r]; }
+    var si = suspeito(v, mem); return si.id != null ? 'Que tal a gente investigar ' + g.jogadores[si.id].nome + ' hoje?' : 'Vamos combinar em quem olhar hoje.';
+  }
   if (tipo === 'mortos') { var sm = suspeito(v, mem); return preencher(sortear(F.mortos), sm.id != null ? g.jogadores[sm.id].nome : 'alguém'); }
   if (me.papel === 'investigador') {
     for (var k in mem.inv) {
@@ -314,14 +334,15 @@ var SITUACAO = {
   acusado: 'Acabaram de te acusar na frente de todos e você ganhou a palavra para responder. Defenda-se respondendo diretamente a quem acusou.',
   mencionado: 'Alguém acabou de falar de você na conversa. Responda diretamente a essa pessoa.',
   pergunta: 'Um jogador fez uma pergunta para o grupo e espera resposta. Responda DIRETAMENTE à pergunta, chamando a pessoa pelo nome. Se perguntarem em quem vai votar ou quem é suspeito, diga UM nome e o motivo em poucas palavras. Se perguntarem quem é o médico ou o investigador, decida pela sua estratégia: pode revelar, desconversar com bom humor ou blefar (se for assassino). Não ignore a pergunta e não mude de assunto.',
-  defesa: 'Você foi o mais acusado e tem 20 segundos para se defender antes da votação de culpado ou inocente. Convença a cidade.',
+  defesa: 'Você foi o mais acusado e tem 1 minuto para se defender antes da votação de culpado ou inocente. Convença a cidade.',
   defesaOutro: 'Outra pessoa acabou de fazer sua defesa no julgamento. Diga se te convenceu.',
   reacao: 'Acabaram de revelar quem era a pessoa eliminada. Reaja.',
   noite: 'É noite e só o seu parceiro assassino lê este chat secreto. Combine em quem atacar.',
+  invest: 'Você é um dos dois investigadores e está no chat secreto da investigação, que só seu parceiro de investigação lê. Conte o que descobriu, combine quem investigar na próxima noite (se os dois investigarem a mesma pessoa, descobrem a verdade inteira, uma vez na partida) e diga se vale denunciar alguém à polícia.',
   secreto: 'Seu parceiro assassino escreveu no chat secreto, que só vocês dois leem. Responda a ele: combine o alvo da noite, em quem jogar a culpa ou como agir no debate.',
   mortos: 'Você já morreu e está no chat dos mortos: só quem morreu lê, nada chega aos vivos. Converse com os outros fantasmas: comente o jogo, diga de quem você desconfia, reclame de ter morrido, ria da situação.'
 };
-function canalDe(tipo) { return tipo === 'noite' || tipo === 'secreto' ? 'assassinos' : tipo === 'mortos' ? 'mortos' : 'cidade'; }
+function canalDe(tipo) { return tipo === 'noite' || tipo === 'secreto' ? 'assassinos' : tipo === 'mortos' ? 'mortos' : tipo === 'invest' ? 'investigacao' : 'cidade'; }
 /* gera a fala (Gemini ou pronta) e devolve {texto, origem}; quem envia é o ritmo da conversa */
 function compor(api, i, tipo, extra) {
   var G = api.G(); if (!G || !G.g) return Promise.resolve(null);
@@ -373,7 +394,7 @@ function valido(api, x) {
   var v = api.viewFor(x.i), canal = canalDe(x.tipo);
   if (!api.podeEscrever(x.i)[canal]) return false;
   if (x.tipo === 'noite') return G.fase === 'noite';
-  if (x.tipo !== 'reacao' && x.tipo !== 'secreto' && x.tipo !== 'mortos' && v.chave !== x.chave) return false;
+  if (x.tipo !== 'reacao' && x.tipo !== 'secreto' && x.tipo !== 'mortos' && x.tipo !== 'invest' && v.chave !== x.chave) return false;
   if (Date.now() - x.t > (x.prio >= 3 ? 45000 : 30000)) return false;
   if (x.tipo === 'debate') {
     var k = G.g.dia + ':' + x.i;
@@ -470,6 +491,14 @@ IA.tick = function (api) {
       var s = suspeito(v2, mem), aponta = s.id != null && (me.papel === 'vilao' || s.val >= 1);
       api.hostAcao(i, 'recado', preencher(sortear(aponta ? F.ultimasSusp : F.ultimas), aponta ? nomeDe(api, s.id) : ''), aponta ? s.id : null);
     });
+    /* dupla de investigadores: conta o resultado no chat da investigação (se o parceiro é gente) e, com prova forte, denuncia */
+    if (me.vivo && me.papel === 'investigador' && Motor.dupla(v.g) && v.chatPode && v.chatPode.investigacao) {
+      var meu = (v.g.caderno || []).filter(function (c) { return c.de === i; }).slice(-1)[0];
+      var parH = G.slots.some(function (s2, x) { return x !== i && !s2.bot && v.g.jogadores[x] && v.g.jogadores[x].papel === 'investigador' && v.g.jogadores[x].vivo; });
+      if (meu && parH && uma(mem, 'contou' + meu.n)) agendar(entre(2500, 6000), function () { Ritmo.pedir(api, i, 'invest', null, 2); });
+      var prova = Object.keys(mem.inv).filter(function (k) { return mem.inv[k] === 'assassino' && v.g.jogadores[k].vivo; })[0];
+      if (prova != null && !v.g.denuncia && v.tela === 'debate' && uma(mem, 'den' + v.g.dia)) agendar(entre(6000, 15000), function () { api.hostAcao(i, 'denunciar', String(prova)); });
+    }
     /* morto puxa assunto no chat dos mortos de vez em quando, se tiver gente de verdade lá */
     if (!me.vivo && v.tela === 'debate' && uma(mem, 'mortos' + v.g.dia) && Math.random() < 0.5 && G.slots.some(function (s2, x) { return !s2.bot && v.g.jogadores[x] && !v.g.jogadores[x].vivo; }))
       agendar(entre(8000, 30000), function () { if (api.G().tela === 'debate') Ritmo.pedir(api, i, 'mortos', null, 1); });
@@ -514,6 +543,8 @@ IA.aoChat = function (m, api) {
       if (!m.bot && me.vivo) Ritmo.pedir(api, i, 'secreto', { nome: m.nome, texto: m.texto, de: m.de }, 4);
       return;
     }
+    /* chat da investigação: o parceiro investigador responde */
+    if (m.canal === 'investigacao') { if (me.vivo && me.papel === 'investigador' && !m.bot) Ritmo.pedir(api, i, 'invest', { nome: m.nome, texto: m.texto, de: m.de }, 4); return; }
     /* chat dos mortos: alguns fantasmas respondem */
     if (m.canal === 'mortos') { if (!me.vivo && (!m.bot ? Math.random() < 0.75 : Math.random() < 0.25)) Ritmo.pedir(api, i, 'mortos', m.bot ? null : { nome: m.nome, texto: m.texto, de: m.de }, m.bot ? 1 : 3); return; }
     if (m.canal !== 'cidade') return;
