@@ -1037,7 +1037,7 @@ function tvFase() {
     vinganca: ['noite', 'noite.jpg', 'A vingança', S.rev ? esc(nomeDe(S.rev.id)) + ' não vai sozinho' : 'A vingança', 'O vingador está escolhendo quem leva junto...']
   }[m] || ['noite', 'noite.jpg', '', 'Aguarde', ''];
   var foto = m === 'juri' && S.rv && S.rv.acusado != null ? u.avE(S.rv.acusado, 'g', 'medo') : m === 'vinganca' && S.rev ? av(S.rev.id, 'g') : '';
-  return [X[0], cena(X[1]) + '<div class="corpo centro"><p class="rotulo">' + X[2] + '</p><h1 tabindex="-1">' + X[3] + '</h1>' + foto + '<p>' + X[4] + '</p>' + cont + '</div>'];
+  return [X[0], (m === 'vinganca' ? u.video('vinganca.mp4', 'vinganca_poster.jpg', '', 'loop data-som') : cena(X[1])) + '<div class="corpo centro"><p class="rotulo">' + X[2] + '</p><h1 tabindex="-1">' + X[3] + '</h1>' + foto + '<p>' + X[4] + '</p>' + cont + '</div>'];
 }
 T.tvFase = tvFase;
 var debateMesa = T.debate;

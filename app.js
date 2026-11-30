@@ -514,7 +514,7 @@ var TELAS = {
   },
   vinganca: function () {
     var j = J(S.rev.id), alvo = S.sel != null ? ' ' + esc(J(S.sel).nome) : '';
-    return ['noite', cena('vitoria_viloes.jpg', 'baixa') + '<div class="corpo"><p class="rotulo">Dia ' + S.g.dia + ' · a vingança</p><h1 tabindex="-1" style="color:#ff9a3d">' + esc(j.nome) + ' não vai sozinho</h1>' +
+    return ['noite', video('vinganca.mp4', 'vinganca_poster.jpg', 'baixa', 'loop data-som') + '<div class="corpo"><p class="rotulo">Dia ' + S.g.dia + ' · a vingança</p><h1 tabindex="-1" style="color:#ff9a3d">' + esc(j.nome) + ' não vai sozinho</h1>' +
       '<p>' + (online() ? 'Escolha quem cai junto com você. Todos vão ver.' : esc(j.nome) + ', o celular é seu. Escolha, na frente de todos, quem cai com você.') + '</p>' +
       '<div class="grade">' + opcoes(Motor.vivos(S.g)) + '</div><div class="cresce"></div>' +
       '<button type="button" class="btn" data-act="vingar"' + (S.sel == null ? ' disabled' : '') + '>Levar' + alvo + '</button></div>'];
@@ -578,7 +578,7 @@ var TELAS = {
   },
   veredito: function () {
     var reu = J(S.rv.acusado), r = S.rj;
-    return ['dia', cena('dia.jpg', 'baixa') + '<div class="corpo centro"><p class="rotulo">Dia ' + S.g.dia + ' · sentença</p><h1 tabindex="-1" id="veredito" class="pulsa">A cidade decide...</h1>' +
+    return ['dia', video('julgamento.mp4', 'julgamento_poster.jpg', 'baixa', 'data-som') + '<div class="corpo centro"><p class="rotulo">Dia ' + S.g.dia + ' · sentença</p><h1 tabindex="-1" id="veredito" class="pulsa">A cidade decide...</h1>' +
       '<div id="reu">' + avE(reu.id, 'g', 'medo') + '</div>' +
       '<div class="placar"><div style="--cor:#b3141c"><b id="pSim">0</b>Culpado</div><div style="--cor:#146b34"><b id="pNao">0</b>Inocente</div></div>' +
       '<p class="revela" style="color:var(--fg);font-size:18px">' + (r.culpado ? esc(reu.nome) + ' vai sair da cidade.' : esc(reu.nome) + ' fica. Mas a dúvida também.') + '</p><div class="cresce"></div>' +
