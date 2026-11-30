@@ -97,6 +97,72 @@ var Som = {
   vitoria: function () { var s = this; [523, 659, 784, 1047].forEach(function (f, i) { s.tom(f, 0.5, 'triangle', 0.25, i * 0.16); }); },
   derrota: function () { var s = this; [330, 277, 233, 165].forEach(function (f, i) { s.tom(f, 0.8, 'sawtooth', 0.16, i * 0.3); }); }
 };
+/* ruído (para passos, trovão, vento e tambor) */
+Som.ruido = function (dur, vol, filtro, freq, atraso, fFim) {
+  if (!this.ligado || !this.ctx) return;
+  try {
+    var c = this.ctx, t = c.currentTime + (atraso || 0);
+    if (!this._buf) { var n = c.sampleRate * 2, b = c.createBuffer(1, n, c.sampleRate), d = b.getChannelData(0); for (var i = 0; i < n; i++) d[i] = Math.random() * 2 - 1; this._buf = b; }
+    var s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
+    s.buffer = this._buf; s.loop = true; f.type = filtro || 'lowpass'; f.frequency.setValueAtTime(freq || 800, t);
+    if (fFim) f.frequency.exponentialRampToValueAtTime(fFim, t + dur);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol || 0.2, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    s.connect(f); f.connect(g); g.connect(c.destination); s.start(t); s.stop(t + dur + 0.05);
+  } catch (e) {}
+};
+Som.passos = function () { for (var i = 0; i < 4; i++) { this.ruido(0.12, 0.35, 'lowpass', 260, i * 0.55); this.tom(70, 0.12, 'sine', 0.3, i * 0.55); } };
+Som.porta = function () { this.tom(320, 1.1, 'sawtooth', 0.05, 0, 520); this.tom(330, 1.1, 'sawtooth', 0.04, 0.05, 470); this.ruido(0.25, 0.25, 'lowpass', 300, 1.15); };
+Som.trovao = function () { this.ruido(2.6, 0.5, 'lowpass', 900, 0, 90); this.tom(45, 1.8, 'sine', 0.4, 0.05, 30); };
+Som.rufar = function (seg) { var n = Math.round((seg || 2) / 0.07); for (var i = 0; i < n; i++) this.ruido(0.06, 0.08 + 0.22 * i / n, 'bandpass', 220, i * 0.07); this.tom(60, 0.5, 'sine', 0.5, n * 0.07); };
+Som.surpresa = function () { this.tom(392, 0.25, 'triangle', 0.2); this.tom(523, 0.35, 'triangle', 0.2, 0.12); };
+
+/* trilha que muda com o momento: noite (grave + grilos), dia (vento + pássaros), julgamento (tambor) */
+var Trilha = {
+  modo: null, nos: [], t: null,
+  parar: function () {
+    clearInterval(this.t); this.t = null;
+    var c = Som.ctx;
+    this.nos.forEach(function (n) { try { if (n.g) { n.g.gain.setTargetAtTime(0.0001, c.currentTime, 0.6); } setTimeout(function () { try { n.o.stop(); } catch (e) {} }, 2500); } catch (e) {} });
+    this.nos = [];
+  },
+  base: function (freqs, tipo, vol, corte) {
+    var c = Som.ctx, f = c.createBiquadFilter(), g = c.createGain(), self = this;
+    f.type = 'lowpass'; f.frequency.value = corte || 220; g.gain.value = 0.0001; g.gain.setTargetAtTime(vol, c.currentTime, 1.5);
+    f.connect(g); g.connect(c.destination);
+    freqs.forEach(function (fr) { var o = c.createOscillator(); o.type = tipo; o.frequency.value = fr; o.connect(f); o.start(); self.nos.push({ o: o, g: g }); });
+  },
+  trocar: function (modo) {
+    if (!Som.ligado || !Som.ctx || document.hidden) { if (this.modo) { this.parar(); this.modo = null; } return; }
+    if (modo === this.modo) return;
+    this.parar(); this.modo = modo;
+    if (!modo) return;
+    var self = this;
+    if (modo === 'noite') {
+      this.base([55, 55.6, 82.4], 'sawtooth', 0.022, 160);
+      this.t = setInterval(function () { if (Math.random() < 0.8) { var a = Math.random() * 0.4; for (var i = 0; i < 3; i++) Som.tom(4300 + Math.random() * 300, 0.04, 'sine', 0.018, a + i * 0.07); } }, 900);
+    } else if (modo === 'dia') {
+      this.base([110, 164.8], 'triangle', 0.012, 400);
+      this.t = setInterval(function () {
+        Som.ruido(2.4, 0.012, 'bandpass', 500);
+        if (Math.random() < 0.35) { var f = 2200 + Math.random() * 900; Som.tom(f, 0.12, 'sine', 0.025, 0, f * 1.4); Som.tom(f * 1.1, 0.1, 'sine', 0.02, 0.16, f * 1.5); }
+      }, 2200);
+    } else if (modo === 'julgamento') {
+      this.base([73.4, 77.8], 'sawtooth', 0.02, 180);
+      this.t = setInterval(function () { Som.tom(62, 0.35, 'sine', 0.22); Som.ruido(0.18, 0.05, 'lowpass', 180); }, 1600);
+    }
+  }
+};
+var MODO_TRILHA = { noiteIntro: 'noite', acao: 'noite', investigacao: 'noite', passar: null, ataque: 'noite', vinganca: 'noite', tvFase: null,
+  amanhecer: 'dia', pista: 'dia', evento: 'dia', debate: 'dia', resultadoVoto: 'julgamento', defesa: 'julgamento', juri: 'julgamento', veredito: 'julgamento', revelacao: null };
+function trilhaDaTela() {
+  var m = MODO_TRILHA[S.tela];
+  if (S.tela === 'tvFase') m = S.aguardeMsg === 'juri' ? 'julgamento' : S.aguardeMsg === 'voto' ? 'dia' : 'noite';
+  if (S.tela === 'aguarde' || S.tela === 'espera') m = S.fase === 'noite' || S.aguardeMsg === 'noite' ? 'noite' : S.aguardeMsg === 'juri' || S.aguardeMsg === 'reu' ? 'julgamento' : Trilha.modo;
+  if (S.tela === 'passar') m = S.fase === 'noite' ? 'noite' : S.fase === 'juri' ? 'julgamento' : 'dia';
+  if (S.tela === 'voto') m = 'dia';
+  Trilha.trocar(m === undefined ? null : m);
+}
+document.addEventListener('visibilitychange', function () { if (document.hidden) { Trilha.parar(); Trilha.modo = null; } else trilhaDaTela(); });
 function vibrar(ms) { try { if (navigator.vibrate) navigator.vibrate(ms); } catch (e) {} }
 
 /* narrador: sem voz sintética; entra aqui quando houver gravações */
@@ -109,7 +175,12 @@ function av(id, cls) { var n = (S.avs && S.avs[id]) || (id % 8) + 1; return '<im
 function J(id) { return S.g.jogadores[id]; }
 function atual() { return J(S.fila[S.idx]); }
 function temAlibi(id) { return S.g.alibis.indexOf(id) >= 0; }
-function cena(src, cls) { return '<img class="cena ' + (cls || '') + '" src="' + A + src + '" alt="">'; }
+/* cena viva: a imagem respira (zoom lento); à noite passa neblina, de dia a luz se move */
+function cena(src, cls) {
+  var tipo = /noite|lua/.test(src) ? 'noite' : /dia/.test(src) ? 'dia' : '';
+  var extra = tipo === 'noite' ? '<i class="neblina"></i><i class="neblina n2"></i><i class="estrelas"></i>' : tipo === 'dia' ? '<i class="luz"></i>' : '';
+  return '<div class="cena viva ' + tipo + ' ' + (cls || '') + '" aria-hidden="true"><i class="camada" style="background-image:url(' + A + src + ')"></i>' + extra + '</div>';
+}
 function video(src, poster, cls, attrs) { return '<video class="cena ' + (cls || '') + '" src="' + A + src + '" poster="' + A + poster + '" autoplay muted playsinline ' + (attrs || '') + '></video>'; }
 /* toca o vídeo; os que têm data-som tentam tocar com áudio (só funciona após um toque na tela). semSom roda quando o áudio do vídeo não sai */
 function tocarVideo(v, semSom) {
@@ -131,6 +202,22 @@ function limpar() {
 }
 function coracao(ms) { Som.batida(); batimento = setInterval(function () { Som.batida(); }, ms || 900); }
 function pararCoracao() { if (batimento) { clearInterval(batimento); batimento = null; } }
+function sacudir() { app.classList.remove('sacode'); void app.offsetWidth; app.classList.add('sacode'); setTimeout(function () { app.classList.remove('sacode'); }, 700); }
+/* tela pessoal por cima de tudo: morte, condenação ou sobrevivência (some sozinha) */
+function momento(tipo) {
+  var X = {
+    morte: ['m-morte', 'Você foi pego nesta noite', 'Não deu tempo de gritar. Agora você é um fantasma: acompanhe tudo e, uma vez, volte numa noite para ver o que acontece.', 5200],
+    condenado: ['m-morte', 'A cidade te condenou', 'Os votos foram contra você. Agora você é um fantasma: observe e espere sua noite.', 5200],
+    vivo: ['m-vivo', 'Você sobreviveu à noite', '', 1800]
+  }[tipo];
+  var d = document.createElement('div'); d.className = 'momento ' + X[0]; d.setAttribute('role', 'alert');
+  d.innerHTML = '<div><h2>' + X[1] + '</h2>' + (X[2] ? '<p>' + X[2] + '</p>' : '') + '</div>';
+  if (tipo !== 'vivo') { Som.derrota(); vibrar([300, 120, 300, 120, 600]); } else { Som.tom(660, 0.3, 'sine', 0.12); }
+  document.body.appendChild(d);
+  var fechar = function () { d.classList.add('sai'); setTimeout(function () { d.remove(); }, 500); };
+  d.addEventListener('click', fechar);
+  setTimeout(fechar, X[3]);
+}
 function clarao() { var d = document.createElement('div'); d.className = 'clarao'; app.appendChild(d); setTimeout(function () { d.remove(); }, 800); }
 function mostrar() { app.querySelectorAll('.revela').forEach(function (e) { e.classList.add('mostra'); }); }
 function texto(id, t) { var e = document.getElementById(id); if (e) e.textContent = t; }
@@ -242,7 +329,7 @@ var ACOES = {
 };
 app.addEventListener('click', function (e) {
   var b = e.target.closest('[data-act]'); if (!b || b.disabled) return;
-  if (b.dataset.act === 'som') { Som.ligado = !Som.ligado; Som.init(); if (!Som.ligado) Voz.calar(); b.outerHTML = botaoSom(); var vv = app.querySelector('video'); if (vv) vv.muted = !Som.ligado || !vv.hasAttribute('data-som'); return; }
+  if (b.dataset.act === 'som') { Som.ligado = !Som.ligado; Som.init(); if (!Som.ligado) Voz.calar(); trilhaDaTela(); b.outerHTML = botaoSom(); var vv = app.querySelector('video'); if (vv) vv.muted = !Som.ligado || !vv.hasAttribute('data-som'); return; }
   Som.init(); Voz.ligar();
   if (b.dataset.act === 'regras') { abrirRegras(); return; }
   if (b.dataset.act === 'pedirSair') { pedirSair(); return; }
@@ -355,7 +442,7 @@ var TELAS = {
         (j.papel === 'vingador' ? ' Sua hora chega se tentarem te eliminar.' : '');
     }
     var alvo = S.sel != null ? ' ' + esc(J(S.sel).nome) : '';
-    return ['noite', '<div class="corpo" style="padding-top:30px"><p class="rotulo">Noite ' + g.noite + ' · só ' + esc(j.nome) + ' vê</p><h1 tabindex="-1">' + titulo + '</h1><p>' + dica + '</p>' +
+    return ['noite', (j.papel === 'vilao' && j.vivo ? '<div class="vinheta" aria-hidden="true"></div>' : '') + '<div class="corpo" style="padding-top:30px"><p class="rotulo">Noite ' + g.noite + ' · só ' + esc(j.nome) + ' vê</p><h1 tabindex="-1">' + titulo + '</h1><p>' + dica + '</p>' +
       '<div class="grade">' + opcoes(Motor.alvos(g, j.id)) + (Motor.opcional(g, j.id) ? '<button type="button" class="op larga" data-act="sel" data-v="nenhum" aria-pressed="' + (S.sel === null) + '">' + (j.vivo ? 'Não usar esta noite' : 'Ficar em paz esta noite') + '</button>' : '') + '</div><div class="cresce"></div>' +
       '<button type="button" class="btn" data-act="agir"' + ((Motor.opcional(g, j.id) ? S.sel === undefined : S.sel == null) ? ' disabled' : '') + '>' + (rotulo === 'Confirmar' || S.sel === null ? 'Confirmar' : rotulo + alvo) + '</button></div>'];
   },
@@ -621,7 +708,8 @@ function tique(soa) {
   if (s <= 10 && S.total > 20) el.classList.add('tenso');
   if (s <= 5) el.classList.add('tenso');
   if (!soa) return;
-  if (s > 0 && s <= (S.total > 20 ? 10 : 5)) Som.tique();
+  if (s > 0 && s <= (S.total > 20 ? 10 : 5)) { Som.tique(); Som.tom(700, 0.05, 'square', 0.08, 0.5); }
+  else if (s > 0 && s <= 30 && S.total > 45) Som.tom(800, 0.04, 'square', 0.05);
   if (s === 0) { Som.apito(); vibrar(400); el.classList.remove('tenso'); texto('chamada', 'Tempo esgotado!'); }
 }
 function ligarRelogio() {
@@ -639,6 +727,7 @@ var SEM_SOM = {
 };
 var AO_ENTRAR = {
   ataque: function () {
+    depois(900, function () { Som.passos(); });
     var fala = NARRA_ATAQUE[(S.g.noite - 1) % NARRA_ATAQUE.length];
     Voz.falar(fala[0] + ' ' + fala[1]);
     depois(4200, function () { texto('fala', fala[1]); if (batimento) { pararCoracao(); coracao(600); } });
@@ -651,13 +740,22 @@ var AO_ENTRAR = {
     Voz.falar('A cidade acorda. Todos abrem os olhos... será que todos?');
     depois(2400, function () { texto('sus', '...será que todos?'); });
     suspense(5000, function () {
-      if (S.rn.eliminado != null) { Som.susto(); vibrar(300); clarao(); document.getElementById('laudo').classList.add('tremor'); Voz.falar(J(S.rn.eliminado).nome + ' foi a vítima desta noite.'); }
+      if (S.rn.eliminado != null) { Som.susto(); vibrar(300); clarao(); sacudir(); document.getElementById('laudo').classList.add('tremor'); Voz.falar(J(S.rn.eliminado).nome + ' foi a vítima desta noite.'); }
       else { Som.sino(); Voz.falar('Ninguém morreu esta noite. O médico chegou a tempo.'); }
+      if (S.rn.revivido != null) depois(900, function () { Som.vitoria(); });
+      /* momento pessoal (online): quem morreu vê a própria morte; quem está vivo, que sobreviveu */
+      if (online() && S.me != null && S.me >= 0 && S.g.jogadores[S.me]) {
+        if (S.rn.eliminado === S.me) depois(1400, function () { momento('morte'); });
+        else if (S.g.jogadores[S.me].vivo) depois(1200, function () { momento('vivo'); });
+      }
     });
   },
   revelacao: function () { coracao(700); },
+  investigacao: function () { var r = S.inv && S.inv.r; if (r === 'vulto' || r === 'saiu' || r === 'assassino') { Som.porta(); vibrar(120); } else if (r === 'quieto' || r === 'ficou' || r === 'naoassassino') Som.sino(); },
+  acao: function () { var j = online() ? S.g.jogadores[S.me] : atual(); if (j && j.papel === 'vilao' && j.vivo) { coracao(1100); vibrar([40, 60, 40]); } },
   pista: function () { suspense(3000, function () { Som.sino(); Voz.falar('Acharam uma pista. ' + J(S.pista).nome + ' tem um álibi.'); }); },
-  evento: function () { suspense(2600, function () { Som.martelo(); Voz.falar(EVENTOS[S.g.evento][0] + '. ' + EVENTOS[S.g.evento][1]); }); },
+  evento: function () { if (S.g.evento === 'tempestade') depois(400, function () { Som.trovao(); vibrar([60, 80, 200]); }); if (S.g.evento === 'nave') depois(600, function () { Som.tom(180, 2.5, 'sine', 0.15, 0, 900); });
+    suspense(2600, function () { Som.martelo(); Voz.falar(EVENTOS[S.g.evento][0] + '. ' + EVENTOS[S.g.evento][1]); }); },
   vinganca: function () { coracao(600); Voz.falar(J(S.rev.id).nome + ' não vai sozinho. Escolha quem cai com você.'); },
   noiteIntro: function () { if (S.g.evento === 'apagao') { Som.apagar(); vibrar([80, 120, 80]); } Voz.falar('Noite ' + S.g.noite + '. A cidade dorme. ' + NARRA_NOITE[Math.min(S.g.noite, NARRA_NOITE.length) - 1] + (S.g.evento === 'apagao' ? ' Apagão. ' + EVENTOS.apagao[1] : '')); },
   debate: ligarRelogio,
@@ -667,7 +765,8 @@ var AO_ENTRAR = {
     linhas.forEach(function (l, i) {
       depois(900 + i * 700, function () { l.querySelector('i').style.width = l.dataset.w + '%'; l.querySelector('.c').textContent = l.dataset.c; Som.tique(); });
     });
-    depois(900 + linhas.length * 700 + 1200, function () {
+    depois(900 + linhas.length * 700, function () { Som.rufar(1.6); });
+    depois(900 + linhas.length * 700 + 1900, function () {
       var h = document.getElementById('veredito'); h.classList.remove('pulsa');
       h.textContent = r.acusado != null ? J(r.acusado).nome + ' vai a julgamento' : (r.empate ? 'Empate: ninguém é julgado' : 'Ninguém foi acusado');
       mostrar();
@@ -683,10 +782,13 @@ var AO_ENTRAR = {
       depois(t, function () { var e = document.getElementById(id); e.textContent = Number(e.textContent) + 1; Som.tique(); });
       t += 900;
     });
-    depois(t + 900, function () {
+    depois(t + 200, function () { pararCoracao(); Som.rufar(2); });
+    depois(t + 2400, function () {
       pararCoracao();
       var h = document.getElementById('veredito'); h.classList.remove('pulsa');
-      h.textContent = r.culpado ? 'Culpado!' : 'Absolvido!'; h.style.color = r.culpado ? '#b3141c' : '#146b34'; h.style.fontSize = '44px';
+      h.textContent = r.culpado ? 'Culpado!' : 'Absolvido!';
+      if (r.culpado) sacudir();
+      if (r.culpado && online() && S.rv && S.rv.acusado === S.me) depois(1500, function () { momento('condenado'); }); h.style.color = r.culpado ? '#b3141c' : '#146b34'; h.style.fontSize = '44px';
       mostrar();
       if (r.culpado) { Som.martelo(); vibrar(300); clarao(); document.getElementById('reu').classList.add('tremor'); } else Som.sino();
       Voz.falar(r.culpado ? 'Culpado!' : 'Absolvido.');
@@ -713,6 +815,7 @@ function render(mudou) {
     var h = app.querySelector('h1'); if (h) h.focus({ preventScroll: true });
     var v = app.querySelector('video'); if (v) tocarVideo(v, SEM_SOM[S.tela]);
     if (AO_ENTRAR[S.tela]) AO_ENTRAR[S.tela]();
+    trilhaDaTela();
   }
 }
 var CD = window.CD = {

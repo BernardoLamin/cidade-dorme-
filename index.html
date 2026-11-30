@@ -303,11 +303,41 @@ button.ficha{background:none;border:3px dashed #2a8f9c;border-radius:14px;paddin
 .papelchip{display:inline-block;font-size:13px;font-weight:800;border-radius:999px;padding:3px 12px;border:2px solid #0b0a17;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
 body.tv .quemera{grid-template-columns:repeat(4,minmax(0,1fr))}
 @media (min-width:600px){.quemera{grid-template-columns:repeat(3,minmax(0,1fr))}}
-#app > .corpo:first-child{padding-top:max(80px,calc(env(safe-area-inset-top) + 72px)) !important}
+#app > .corpo:first-child,#app > .vinheta + .corpo{padding-top:max(80px,calc(env(safe-area-inset-top) + 72px)) !important}
 body.tv #app > .corpo:first-child{padding-top:4vh !important}
 .cartao.fantmsg{flex-direction:row;align-items:center;gap:12px;text-align:left;background:#e4f7f8;border-color:#2a8f9c}
 .cartao.fantmsg img{width:58px;border-radius:8px;border:2px solid #0b0a17;flex-shrink:0}
 .cartao.fantmsg h2{font-size:22px;color:#1d6f79;margin:0}.cartao.fantmsg p{margin:2px 0 0}
+.sacode{animation:sacode .6s}
+@keyframes sacode{10%,90%{transform:translateX(-2px)}20%,80%{transform:translateX(4px)}30%,50%,70%{transform:translateX(-7px)}40%,60%{transform:translateX(7px)}}
+.momento{position:fixed;inset:0;z-index:20;display:grid;place-items:center;padding:28px;text-align:center;animation:momentoEntra .5s ease-out}
+.momento.sai{animation:momentoSai .5s forwards}
+.momento h2{font-family:'Lilita One',sans-serif;font-weight:400;font-size:clamp(34px,9vw,64px);line-height:1.05;margin:0 0 12px}
+.momento p{font-size:18px;max-width:420px;margin:0 auto}
+.m-morte{background:radial-gradient(circle,rgba(90,0,10,.97),rgba(12,0,3,.99));color:#fff}
+.m-morte p{color:#ffd9d9}
+.m-morte h2{color:#ff5a5a;text-shadow:0 4px 0 #000}
+.m-vivo{background:rgba(10,40,20,.55);color:#d9ffe4;pointer-events:none}
+.m-vivo h2{color:#7dffa6;font-size:clamp(28px,7vw,48px);text-shadow:0 3px 0 #000}
+@keyframes momentoEntra{from{opacity:0;transform:scale(1.08)}to{opacity:1;transform:none}}
+@keyframes momentoSai{to{opacity:0}}
+.vinheta{position:fixed;inset:0;pointer-events:none;z-index:1;background:radial-gradient(ellipse at center,transparent 45%,rgba(200,0,20,.38) 100%);animation:pulsoVermelho 2.2s ease-in-out infinite}
+@keyframes pulsoVermelho{50%{opacity:.55}}
+@media (prefers-reduced-motion:reduce){.sacode,.momento,.momento.sai,.vinheta{animation:none}}
+.cena.viva{position:relative;overflow:hidden}
+.cena.viva i{position:absolute;pointer-events:none}
+.cena.viva .camada{inset:-5%;background-size:cover;background-position:50% 20%;animation:respira 24s ease-in-out infinite alternate}
+.cena.viva.baixa .camada{background-position:50% 35%}
+.cena.viva.alta .camada{background-position:50% 10%}
+.cena.viva .neblina{left:-50%;right:-50%;bottom:-10%;height:55%;background:radial-gradient(ellipse at 30% 60%,rgba(200,200,235,.28),transparent 55%),radial-gradient(ellipse at 75% 70%,rgba(180,180,225,.22),transparent 50%);animation:neblina 38s linear infinite}
+.cena.viva .neblina.n2{bottom:-20%;opacity:.7;animation-duration:55s;animation-direction:reverse}
+.cena.viva .estrelas{inset:0 0 50% 0;background-image:radial-gradient(1.5px 1.5px at 12% 20%,#fff,transparent),radial-gradient(1px 1px at 33% 12%,#fff,transparent),radial-gradient(1.5px 1.5px at 58% 26%,#fff,transparent),radial-gradient(1px 1px at 81% 15%,#fff,transparent),radial-gradient(1px 1px at 92% 32%,#fff,transparent);animation:brilho 3.4s ease-in-out infinite}
+.cena.viva .luz{inset:-20%;background:conic-gradient(from 200deg at 50% 0%,transparent 0deg,rgba(255,240,180,.22) 12deg,transparent 26deg,rgba(255,240,180,.16) 40deg,transparent 55deg);mix-blend-mode:screen;animation:luz 14s ease-in-out infinite alternate}
+@keyframes respira{from{transform:scale(1) translate(0,0)}to{transform:scale(1.07) translate(-1%,-1%)}}
+@keyframes neblina{from{transform:translateX(-25%)}to{transform:translateX(25%)}}
+@keyframes brilho{0%,100%{opacity:.35}50%{opacity:1}}
+@keyframes luz{from{transform:rotate(-4deg)}to{transform:rotate(4deg)}}
+@media (prefers-reduced-motion:reduce){.cena.viva .camada,.cena.viva .neblina,.cena.viva .estrelas,.cena.viva .luz{animation:none}}
 </style>
 </head>
 <body class="noite">
