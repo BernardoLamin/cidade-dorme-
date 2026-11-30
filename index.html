@@ -338,6 +338,20 @@ body.tv #app > .corpo:first-child{padding-top:4vh !important}
 @keyframes brilho{0%,100%{opacity:.35}50%{opacity:1}}
 @keyframes luz{from{transform:rotate(-4deg)}to{transform:rotate(4deg)}}
 @media (prefers-reduced-motion:reduce){.cena.viva .camada,.cena.viva .neblina,.cena.viva .estrelas,.cena.viva .luz{animation:none}}
+.duelorot{color:#ff5a4f;font-weight:900;letter-spacing:.06em}
+.duelotxt{background:#3a0d12;color:#ffd7d2;border:3px solid #ff5a4f;border-radius:14px;padding:10px 14px;font-weight:800;animation:duelo 1.6s ease-in-out infinite}
+@keyframes duelo{50%{box-shadow:0 0 0 6px rgba(255,90,79,.25)}}
+.porquem{display:flex;gap:2px;margin-left:4px}.porquem .av{width:22px;height:22px}
+.recado{background:#fbeed6;color:#15131f;border:3px solid #0b0a17;border-radius:18px;padding:16px 18px;width:100%;box-shadow:0 6px 0 #0b0a17}
+.recado p{font-size:22px;font-weight:800;font-style:italic;line-height:1.25}
+.aponta{display:flex;align-items:center;gap:10px;justify-content:center;margin-top:10px;font-size:16px}
+.destaques{width:100%;margin-top:10px}
+.dgrade{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.dcard{display:flex;gap:8px;align-items:center;background:#fbeed6;color:#15131f;border:3px solid #0b0a17;border-radius:14px;padding:8px;text-align:left}
+.dcard .av{width:42px;height:42px;flex:none}
+.dcard div{display:flex;flex-direction:column;min-width:0}
+.dcard b{font-size:14px}.dcard span{font-weight:800;font-size:15px}.dcard small{font-size:12px;color:#4a4458;line-height:1.2}
+@media (prefers-reduced-motion: reduce){.duelotxt{animation:none}}
 </style>
 </head>
 <body class="noite">

@@ -119,6 +119,36 @@
     var verdade = rnd() < 0.75, emCasa = verdade ? !QUEM_SAI[alvo.papel] : !!QUEM_SAI[alvo.papel];
     return { quem: quem.id, alvo: alvo.id, emCasa: emCasa };
   }
+  /* duelo final: restam 3 (um assassino e dois outros); esta votação decide a partida */
+  function duelo(g) { return vivos(g).length === 3 && !g.vencedor; }
+  /* pista da cena do crime: um traço de quem matou (rostos dos personagens), sempre compartilhado por 2+ vivos; 85% de chance de ser verdade */
+  var TRACOS = {
+    chapeu: { rostos: [2, 5, 7], txt: 'Um <b>chapéu</b> caiu perto da porta. Quem matou usava chapéu, boné ou gorro.' },
+    capuz: { rostos: [3, 7], txt: 'Fiapos de <b>moletom com capuz</b> ficaram presos na janela.' },
+    grisalho: { rostos: [2, 4], txt: 'Acharam um fio de <b>cabelo grisalho</b> no tapete.' },
+    barba: { rostos: [2, 5], txt: 'Um vizinho jura que viu alguém <b>de barba</b> fugindo.' },
+    pescoco: { rostos: [4, 7, 8], txt: 'Viram um vulto com algo <b>no pescoço</b>: cachecol, fones ou gola alta.' },
+    comprido: { rostos: [1, 3, 6], txt: 'Um fio de <b>cabelo comprido</b> ficou na maçaneta.' },
+    jaqueta: { rostos: [1, 8], txt: 'Um <b>botão de jaqueta</b> estava caído no chão.' },
+    colorido: { rostos: [3, 4, 6], txt: 'Um fiapo de <b>roupa colorida</b> ficou preso no portão.' }
+  };
+  function pistaCena(g, rostoDe, rnd) {
+    rnd = rnd || Math.random;
+    var v = vivos(g), ass = v.filter(function (j) { return j.papel === 'vilao'; });
+    if (!ass.length || v.length < 4) return null;
+    var verdade = rnd() < 0.85, fonte = verdade ? ass[Math.floor(rnd() * ass.length)] : v.filter(function (j) { return j.papel !== 'vilao'; })[Math.floor(rnd() * (v.length - ass.length))];
+    if (!fonte) return null;
+    var r = rostoDe(fonte.id), ops = [];
+    Object.keys(TRACOS).forEach(function (k) {
+      if (TRACOS[k].rostos.indexOf(r) < 0) return;
+      var quem = v.filter(function (j) { return TRACOS[k].rostos.indexOf(rostoDe(j.id)) >= 0; }).map(function (j) { return j.id; });
+      if (quem.length >= 2 && quem.length < v.length) ops.push({ traco: k, quem: quem });
+    });
+    if (!ops.length) return null;
+    var e = ops[Math.floor(rnd() * ops.length)];
+    if (g.hist) g.hist.push({ t: 'cena', n: g.dia, traco: e.traco, quem: e.quem, verdade: verdade });
+    return { traco: e.traco, txt: TRACOS[e.traco].txt, quem: e.quem };
+  }
   function podeVotar(g, id) { var j = g.jogadores[id]; return !!j && j.vivo && g.abduzido !== id; }
   function votar(g, id, alvo) { g.votos[id] = alvo; }
   function apurarAcusacao(g) {
@@ -130,7 +160,10 @@
     Object.keys(cont).forEach(function (k) {
       if (cont[k] > max) { max = cont[k]; lider = [Number(k)]; } else if (cont[k] === max) lider.push(Number(k));
     });
-    return { contagem: cont, acusado: lider.length === 1 ? lider[0] : null, empate: lider.length > 1 };
+    var por = {};
+    Object.keys(g.votos).forEach(function (k) { var a = g.votos[k]; if (a != null) (por[a] = por[a] || []).push(Number(k)); });
+    if (g.hist) g.hist.push({ t: 'acusa', n: g.dia, votos: JSON.parse(JSON.stringify(g.votos)) });
+    return { contagem: cont, acusado: lider.length === 1 ? lider[0] : null, empate: lider.length > 1, por: por };
   }
   /* julgamento: todos menos o acusado votam culpado (true) ou inocente (false); empate absolve */
   function julgar(g, acusado, votos, empateCondena) {
@@ -138,7 +171,7 @@
     Object.keys(votos).forEach(function (k) { if (votos[k]) sim++; else nao++; });
     var culpado = sim > nao || (!!empateCondena && sim === nao && sim > 0);
     if (culpado) g.jogadores[acusado].vivo = false;
-    if (g.hist) g.hist.push({ t: 'juri', n: g.dia, reu: acusado, sim: sim, nao: nao, culpado: culpado });
+    if (g.hist) g.hist.push({ t: 'juri', n: g.dia, reu: acusado, sim: sim, nao: nao, culpado: culpado, votos: JSON.parse(JSON.stringify(votos)) });
     checarVitoria(g);
     /* o bobo vence sozinho se a cidade o condenar */
     if (culpado && g.jogadores[acusado].papel === 'bobo') g.vencedor = 'bobo';
@@ -148,7 +181,7 @@
   function pista(g, rnd) {
     rnd = rnd || Math.random;
     var cand = vivos(g).filter(function (j) { return j.papel !== 'vilao' && g.alibis.indexOf(j.id) < 0; });
-    if (cand.length < 3) return null;
+    if (cand.length < 4) return null;
     var id = cand[Math.floor(rnd() * cand.length)].id;
     g.alibis.push(id);
     return id;
@@ -165,6 +198,6 @@
     return embaralhar([ass[Math.floor(rnd() * ass.length)].id, outros[0].id, outros[1].id], rnd);
   }
   var api = { novoJogo: novoJogo, vivos: vivos, parceiro: parceiro, alvos: alvos, iniciarNoite: iniciarNoite, agir: agir,
-    resolverNoite: resolverNoite, votar: votar, testemunha: testemunha, podeVotar: podeVotar, opcional: opcional, fantasmaPode: fantasmaPode, EXTRAS: EXTRAS, apurarAcusacao: apurarAcusacao, julgar: julgar, pista: pista, vingar: vingar, cartaAnonima: cartaAnonima, checarVitoria: checarVitoria, embaralhar: embaralhar };
+    resolverNoite: resolverNoite, votar: votar, testemunha: testemunha, podeVotar: podeVotar, opcional: opcional, fantasmaPode: fantasmaPode, EXTRAS: EXTRAS, apurarAcusacao: apurarAcusacao, julgar: julgar, pista: pista, vingar: vingar, cartaAnonima: cartaAnonima, duelo: duelo, pistaCena: pistaCena, TRACOS: TRACOS, checarVitoria: checarVitoria, embaralhar: embaralhar };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Motor = api;
 })(this);

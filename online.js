@@ -4,9 +4,9 @@
 'use strict';
 var CD = window.CD, S = CD.S, u = CD.u, esc = u.esc, av = u.av, btn = u.btn, cena = u.cena;
 var MAX = 8, MIN = 5;
-var SO_HOST = { comecar: 1, iniciarNoite: 1, aposAtaque: 1, aposAmanhecer: 1, virarRev: 1, aposRev: 1, aposPista: 1, aposEvento: 1, irVotar: 1,
+var SO_HOST = { aposUltimas: 1, aposCena: 1, comecar: 1, iniciarNoite: 1, aposAtaque: 1, aposAmanhecer: 1, virarRev: 1, aposRev: 1, aposPista: 1, aposEvento: 1, irVotar: 1,
   defesa: 1, irJulgar: 1, aposVeredito: 1, anoitecer: 1, denovo: 1, trocar: 1, nA: 1, min: 1, tog: 1, addBot: 1, rmBot: 1, pular: 1 };
-var TELAS_DIA = { amanhecer: 1, revelacao: 1, pista: 1, evento: 1, debate: 1, defesa: 1, resultadoVoto: 1, veredito: 1, vinganca: 1, fim: 1, lobby: 1 };
+var TELAS_DIA = { amanhecer: 1, ultimas: 1, cena: 1, revelacao: 1, pista: 1, evento: 1, debate: 1, defesa: 1, resultadoVoto: 1, veredito: 1, vinganca: 1, fim: 1, lobby: 1 };
 var G = null;
 var Rede = { peer: null, conn: null };
 
@@ -385,7 +385,7 @@ function podeEscrever(pid) {
   return { cidade: j.vivo && diaAberto(), assassinos: j.papel === 'vilao' && j.vivo, mortos: !j.vivo };
 }
 function restante() {
-  if (G.tela !== 'debate' && G.tela !== 'defesa') return G.total || 0;
+  if (G.tela !== 'debate' && G.tela !== 'defesa' && G.tela !== 'ultimas') return G.total || 0;
   return Math.max(0, G.total - Math.floor((Date.now() - G.inicio) / 1000));
 }
 function viewFor(pid) {
@@ -405,12 +405,12 @@ function viewFor(pid) {
   return {
     seq: G.seq, me: pid, tela: tela, fase: G.fase, aguardeMsg: msg, esperando: pend,
     offlinePend: pend.filter(function (i) { var s = G.slots[i]; return s && !s.bot && !s.local && !s.online; }).length,
-    chave: [tela, msg, g ? g.noite : 0, g ? g.dia : 0, G.rev ? G.rev.id + ':' + (G.rev.vinganca ? 1 : 0) + ':' + G.rev.origem : ''].join('|'),
+    chave: [tela, msg, g ? g.noite : 0, g ? g.dia : 0, G.rev ? G.rev.id + ':' + (G.rev.vinganca ? 1 : 0) + ':' + G.rev.origem : '', G.tela === 'ultimas' && G.ultimas ? G.ultimas.id + (G.ultimas.texto != null ? 'r' : '') : ''].join('|'),
     codigo: G.codigo, rede: G.rede, hostNome: G.slots[0].nome,
     avs: G.slots.map(function (s) { return s.rosto; }),
     lobby: G.slots.map(function (s) { return { nome: s.nome, online: !!(s.bot || s.local || s.online), bot: !!s.bot }; }),
     nA: G.nA, minutos: G.minutos, vingador: G.vingador, eventos: G.eventos,
-    g: g ? sanitizar(pid) : null, rn: G.rn || null, rv: G.rv || null, rj: G.rj || null, rev: G.rev || null, placar: G.tela === 'fim' ? G.placar || null : null, pista: G.pista, pista2: G.pista2, carta: G.carta || null,
+    g: g ? sanitizar(pid) : null, rn: G.rn || null, rv: G.rv || null, rj: G.rj || null, rev: G.rev || null, placar: G.tela === 'fim' ? G.placar || null : null, pista: G.pista, pista2: G.pista2, carta: G.carta || null, ultimas: G.tela === 'ultimas' ? G.ultimas : null, cena: G.tela === 'cena' ? G.cena : null,
     inv: G.invs[pid] || null, virada: G.virada, vingou: G.vingou, fila: G.fila || null,
     testemunho: G.testemunho && G.testemunho.quem === pid && G.tela !== 'fim' ? { alvo: G.testemunho.alvo, emCasa: G.testemunho.emCasa } : null,
     total: G.total || 0, resta: restante(), mesa: G.tela === 'debate' ? mesaView() : null, mesaOn: !!G.mesaOn, revelar: G.revelar !== false, digitando: Object.keys(G.digitando || {}).map(Number), chatCanais: canaisVisiveis(pid), chatPode: podeEscrever(pid),
@@ -442,10 +442,28 @@ function revelar(id, origem, vinganca) {
   if (G.revelar === false) { G.tela = 'revelacao'; aposRev(); return; }
   G.tela = 'revelacao';
 }
+function rostoSlot(id) { return (G.slots[id] && G.slots[id].rosto) || (id % 8) + 1; }
+/* últimas palavras: a vítima (ou o condenado) deixa um recado antes da carta ser revelada */
+function abrirUltimas(id, origem) {
+  var s = G.slots[id];
+  G.ultimas = { id: id, origem: origem, texto: null, suspeito: null };
+  if (s && !s.bot && !s.local && !s.online) { revelar(id, origem); return; }
+  G.fase = 'publico'; G.tela = 'ultimas'; G.total = 20; G.inicio = Date.now();
+  /* segue sozinho: 20 s sem recado, ou 7 s depois do recado */
+  var marca = G.inicio;
+  setTimeout(function () { if (G && G.tela === 'ultimas' && G.inicio === marca && G.ultimas.texto == null) { revelar(id, origem); transmitir(); } }, 21000);
+}
+function seguirUltimas() {
+  var marca = G.inicio;
+  setTimeout(function () { if (G && G.tela === 'ultimas' && G.inicio === marca) { revelar(G.ultimas.id, G.ultimas.origem); transmitir(); } }, 7000);
+}
 function montarManha() {
   var g = G.g; G.manha = [];
-  G.pista = Motor.pista(g); if (G.pista != null) G.manha.push('pista');
-  G.pista2 = G.nA === 2 && G.pista != null ? Motor.pista(g) : null;
+  G.cena = G.rn && G.rn.eliminado != null && G.rev && G.rev.origem === 'noite' && Math.random() < 0.4 ? Motor.pistaCena(g, rostoSlot) : null;
+  if (G.cena) { G.manha.push('cena'); chatSistema('cidade', 'Cena do crime: ' + G.cena.txt.replace(/<[^>]+>/g, '') + ' Bate com: ' + G.cena.quem.map(nomeSlot).join(', ') + '.'); }
+  /* álibi só em parte dos dias e nunca junto com a pista da cena: senão a partida se resolve sozinha */
+  G.pista = !G.cena && Math.random() < 0.5 ? Motor.pista(g) : null; if (G.pista != null) G.manha.push('pista');
+  G.pista2 = null;
   if (g.evento === 'carta') { G.carta = Motor.cartaAnonima(g); if (!G.carta) g.evento = null; }
   G.testemunho = null;
   if (g.evento === 'testemunha') { G.testemunho = Motor.testemunha(g); if (!G.testemunho) g.evento = null; }
@@ -454,6 +472,8 @@ function montarManha() {
 }
 function avancarManha() { var t = G.manha.shift(); if (t) { G.tela = t; G.fase = 'publico'; } else abrirDebate(); }
 function abrirDebate() {
+  G.g.duelo = Motor.duelo(G.g);
+  if (G.g.duelo) chatSistema('cidade', 'Duelo final: restam 3. Um deles mata. A votação de hoje é aberta e decide a partida.');
   G.total = Math.round(G.minutos * 60 * (G.g.evento === 'tempestade' ? 0.5 : G.g.evento === 'festa' ? 1.5 : 1)); G.inicio = Date.now();
   G.fase = 'publico'; G.tela = 'debate';
   G.mesa = { fala: null, fila: [], acus: [], diz: (G.mesa && G.mesa.diz) || {}, inv: (G.mesa && G.mesa.inv) || [], reac: [], seq: (G.mesa && G.mesa.seq) || 0, fant: {}, fantUsou: {} };
@@ -477,6 +497,8 @@ function checarFase() {
   } else if (G.fase === 'voto') {
     G.fila = Motor.vivos(G.g).map(function (j) { return j.id; });
     G.rv = Motor.apurarAcusacao(G.g); G.fase = 'publico'; G.tela = 'resultadoVoto';
+    /* voto aberto só no duelo final; nos outros dias ninguém sabe quem acusou quem */
+    if (!G.g.duelo) delete G.rv.por;
   } else if (G.fase === 'juri') {
     G.rj = Motor.julgar(G.g, G.rv.acusado, G.juri, G.g.evento === 'furia'); G.fase = 'publico'; G.tela = 'veredito';
   }
@@ -530,7 +552,7 @@ function hostAcao(pid, act, v, sel) {
       if (G.tela === 'ataque') { G.tela = 'amanhecer'; chatSistema('cidade', 'Amanheceu. A cidade pode falar de novo.'); }
       break;
     case 'aposAmanhecer':
-      if (G.tela === 'amanhecer') { if (G.rn.eliminado != null) revelar(G.rn.eliminado, 'noite'); else { G.rev = null; montarManha(); } }
+      if (G.tela === 'amanhecer') { if (G.rn.eliminado != null) abrirUltimas(G.rn.eliminado, 'noite'); else { G.rev = null; montarManha(); } }
       break;
     case 'virarRev':
       if (G.tela === 'revelacao' && !G.virada) {
@@ -558,7 +580,18 @@ function hostAcao(pid, act, v, sel) {
     case 'jurar':
       if (G.fase === 'juri' && Motor.podeVotar(g, pid) && pid !== G.rv.acusado && !(pid in G.juri) && typeof sel === 'boolean') { G.juri[pid] = sel; checarFase(); }
       break;
-    case 'aposVeredito': if (G.tela === 'veredito') { if (G.rj.culpado) revelar(G.rv.acusado, 'voto'); else abrirNoite(); } break;
+    case 'aposVeredito': if (G.tela === 'veredito') { if (G.rj.culpado) abrirUltimas(G.rv.acusado, 'voto'); else abrirNoite(); } break;
+    case 'recado':
+      if (G.tela === 'ultimas' && pid === G.ultimas.id && G.ultimas.texto == null) {
+        var txt = String(v == null ? '' : v).replace(/[<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, 90);
+        G.ultimas.texto = txt || '...';
+        G.ultimas.suspeito = num != null && num !== pid && vivo(num) ? num : null;
+        seguirUltimas();
+        chatSistema('cidade', 'Últimas palavras de ' + nomeSlot(pid) + ': "' + G.ultimas.texto + '"' + (G.ultimas.suspeito != null ? ' E apontou para ' + nomeSlot(G.ultimas.suspeito) + '.' : ''));
+      }
+      break;
+    case 'aposUltimas': if (G.tela === 'ultimas') revelar(G.ultimas.id, G.ultimas.origem); break;
+    case 'aposCena': if (G.tela === 'cena') avancarManha(); break;
     case 'anoitecer': if (G.tela === 'resultadoVoto' && G.rv.acusado == null) abrirNoite(); break;
     case 'pular': pularOffline(); break;
     default: ok = mesaAcao(pid, act, String(v == null ? '' : v));
@@ -733,7 +766,7 @@ function aplicarView(v) {
   var vira = !mudou && v.tela === 'revelacao' && v.virada && !S.virada;
   S.me = v.me; S.avs = v.avs; S.codigo = v.codigo || S.codigo; S.hostNome = v.hostNome; S.lobby = v.lobby; S.rede = v.rede;
   S.nA = v.nA; S.minutos = v.minutos; S.vingador = v.vingador; S.eventos = v.eventos;
-  S.g = v.g; S.rn = v.rn; S.rv = v.rv; S.rj = v.rj; S.rev = v.rev; S.pista = v.pista; S.pista2 = v.pista2; S.placar = v.placar; S.carta = v.carta; S.inv = v.inv;
+  S.g = v.g; S.ultimas = v.ultimas || null; S.cena = v.cena || null; S.rn = v.rn; S.rv = v.rv; S.rj = v.rj; S.rev = v.rev; S.pista = v.pista; S.pista2 = v.pista2; S.placar = v.placar; S.carta = v.carta; S.inv = v.inv;
   S.vingou = v.vingou; S.total = v.total; S.resta = v.resta; S.esperando = v.esperando; S.offlinePend = v.offlinePend; S.aguardeMsg = v.aguardeMsg;
   S.fase = v.fase; S.fila = v.tela === 'resultadoVoto' && v.fila ? v.fila : [v.me]; S.idx = 0;
   S.chatCanais = v.chatCanais; S.chatPode = v.chatPode; S.chave = v.chave; S.mesa = v.mesa; S.mesaOn = v.mesaOn; S.revelar = v.revelar; S.testemunho = v.testemunho || null; S.digitando = v.digitando || [];
@@ -924,7 +957,7 @@ function fichasHtml() {
   return h;
 }
 function debateSimples() {
-  return ['dia', cena('dia.jpg', 'baixa') + '<div class="corpo centro"><p class="rotulo">Dia ' + S.g.dia + ' · debate</p><h1 tabindex="-1" id="chamada">Quem parece suspeito?</h1>' +
+  return ['dia', cena('dia.jpg', 'baixa') + '<div class="corpo centro"><p class="rotulo">' + u.rotDia('debate') + '</p><h1 tabindex="-1" id="chamada">' + (S.g.duelo ? 'Quem está mentindo?' : 'Quem parece suspeito?') + '</h1>' + u.avisoDuelo() +
     '<div class="cartao" style="background:#fff"><div style="display:flex;align-items:center;gap:12px"><img src="assets/tempo.svg" alt="" width="60" height="60"><span class="relogio" id="relogio" role="timer"></span></div>' +
     '<div class="barra"><i id="barra"></i></div></div>' +
     '<p>Acusem, defendam-se, mintam se for preciso. Conversem pela voz ou pelo chat. Depois, cada um acusa alguém em segredo.</p><div id="mesa">' + fichasHtml() + '</div><div class="cresce"></div>' + btn('irVotar', 'Ir para a acusação') + '</div>'];
@@ -932,7 +965,7 @@ function debateSimples() {
 T.debate = function () {
   if (u.online() && S.g && !S.mesaOn) return debateSimples();
   if (!u.online() || !S.mesa || !S.g) return debateOrig();
-  return ['dia', cena('dia.jpg', 'baixa') + '<div class="corpo"><div class="debtopo"><div><p class="rotulo">Dia ' + S.g.dia + ' · debate</p><h1 tabindex="-1" id="chamada">Quem parece suspeito?</h1></div>' +
+  return ['dia', cena('dia.jpg', 'baixa') + '<div class="corpo"><div class="debtopo"><div><p class="rotulo">' + u.rotDia('debate') + '</p><h1 tabindex="-1" id="chamada">' + (S.g.duelo ? 'Quem está mentindo?' : 'Quem parece suspeito?') + '</h1></div>' +
     '<div class="cartao relmini"><span class="relogio" id="relogio" role="timer"></span><div class="barra"><i id="barra"></i></div></div></div>' +
     '<div id="mesa">' + mesaHtml() + '</div><div class="cresce"></div>' + btn('irVotar', 'Encerrar e ir para a acusação secreta') + '</div>'];
 };
@@ -1011,7 +1044,7 @@ function mesaTV() {
 }
 function tvDebate() {
   var mesa = S.mesa ? '<div id="mesa">' + (S.mesaOn ? mesaTV() : fichasHtml()) + '</div>' : '<div class="fichas">' + S.g.jogadores.map(function (j) { return '<div class="ficha' + (j.vivo ? '' : ' fora') + '">' + av(j.id, j.vivo ? '' : 'fora') + esc(j.nome) + '</div>'; }).join('') + '</div>';
-  return ['dia', '<div class="corpo tvlarga"><div class="tvgrade"><div class="tvcol"><div class="debtopo"><div><p class="rotulo">Dia ' + S.g.dia + ' · debate</p><h1 tabindex="-1" id="chamada">Quem parece suspeito?</h1></div>' +
+  return ['dia', '<div class="corpo tvlarga"><div class="tvgrade"><div class="tvcol"><div class="debtopo"><div><p class="rotulo">' + u.rotDia('debate') + '</p><h1 tabindex="-1" id="chamada">' + (S.g.duelo ? 'Quem está mentindo?' : 'Quem parece suspeito?') + '</h1>' + u.avisoDuelo() + '</div>' +
     '<div class="cartao relmini"><span class="relogio" id="relogio" role="timer"></span><div class="barra"><i id="barra"></i></div></div></div>' + mesa + '</div>' +
     '<div class="tvcol tvlado"><p class="rotulo">Conversa da cidade</p><div id="tvChat" class="tvchat" aria-live="polite"></div></div></div></div>'];
 }
@@ -1032,7 +1065,7 @@ function tvFase() {
   var X = {
     cartas: ['noite', 'noite.jpg', 'Cartas', 'Olhem seus celulares', 'Cada um descobre seu papel em segredo. Ninguém mostra a carta!'],
     noite: ['noite', 'noite.jpg', 'Noite ' + (g ? g.noite : ''), 'A cidade dorme...', 'Fechem os olhos. Quem age à noite está escolhendo pelo celular.'],
-    voto: ['dia', 'dia.jpg', 'Dia ' + (g ? g.dia : '') + ' · acusação secreta', 'Quem vai a julgamento?', 'Cada um acusa alguém em segredo pelo celular.'],
+    voto: g && g.duelo ? ['dia', 'dia.jpg', 'Duelo final · voto aberto', 'Quem está mentindo?', 'Restam 3. Cada um vota pelo celular, e todos vão ver em quem votou.'] : ['dia', 'dia.jpg', 'Dia ' + (g ? g.dia : '') + ' · acusação secreta', 'Quem vai a julgamento?', 'Cada um acusa alguém em segredo pelo celular.'],
     juri: ['dia', 'dia.jpg', 'Julgamento', S.rv && S.rv.acusado != null ? esc(nomeDe(S.rv.acusado)) + ' no banco dos réus' : 'Julgamento', 'Culpado ou inocente? Votem pelo celular. O voto é secreto.'],
     vinganca: ['noite', 'noite.jpg', 'A vingança', S.rev ? esc(nomeDe(S.rev.id)) + ' não vai sozinho' : 'A vingança', 'O vingador está escolhendo quem leva junto...']
   }[m] || ['noite', 'noite.jpg', '', 'Aguarde', ''];
@@ -1090,10 +1123,11 @@ CD.interceptar = function (act, b) {
   if (act === 'sel' || act === 'selJ' || act === 'virar') return false;
   var a = act;
   if (act === 'proximo') a = S.tela === 'carta' ? 'pronto' : 'visto';
-  var sel = S.sel === undefined ? null : S.sel;
-  if (S.souHost) hostAcao(0, a, b.dataset.v, sel);
+  var sel = S.sel === undefined ? null : S.sel, val = a === 'recado' ? String(S.recadoTxt || '').slice(0, 90) : b.dataset.v;
+  if (a === 'recado') S.recadoTxt = '';
+  if (S.souHost) hostAcao(0, a, val, sel);
   else if (Rede.conn) {
-    try { Rede.conn.send({ t: 'acao', act: a, v: b.dataset.v, sel: sel }); } catch (e) {}
+    try { Rede.conn.send({ t: 'acao', act: a, v: val, sel: sel }); } catch (e) {}
     if (b.classList.contains('btn')) b.disabled = true;
   }
   return true;
