@@ -762,6 +762,14 @@ function resumoHtml() {
   }).join('');
   return '<details class="resumo"><summary>O que aconteceu em cada noite</summary><ul>' + linhas + '</ul></details>';
 }
+/* ícones dos destaques: desenho próprio, traço grosso como o resto do jogo */
+var ICO_DEST = {
+  detetive: '<svg viewBox="0 0 32 32"><circle cx="13" cy="13" r="8" fill="#bfe6ff" stroke="#0b0a17" stroke-width="3"/><path d="M8.5 11a5 5 0 0 1 5-4" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"/><path d="M19 19l8 8" stroke="#0b0a17" stroke-width="5" stroke-linecap="round"/><path d="M19.5 19.5l6.5 6.5" stroke="#b8860b" stroke-width="2.5" stroke-linecap="round"/></svg>',
+  cara: '<svg viewBox="0 0 32 32"><path d="M5 7c7-3 15-3 22 0v8c0 8-5 13-11 14C10 28 5 23 5 15z" fill="#ff7ad9" stroke="#0b0a17" stroke-width="3" stroke-linejoin="round"/><path d="M9 13c1.5-1.5 3.5-1.5 5 0M18 13c1.5-1.5 3.5-1.5 5 0" fill="none" stroke="#0b0a17" stroke-width="2.6" stroke-linecap="round"/><path d="M11 20c3 3 7 3 10 0" fill="none" stroke="#0b0a17" stroke-width="2.6" stroke-linecap="round"/></svg>',
+  alvo: '<svg viewBox="0 0 32 32"><circle cx="15" cy="17" r="11" fill="#fff" stroke="#0b0a17" stroke-width="3"/><circle cx="15" cy="17" r="7" fill="#b3141c" stroke="#0b0a17" stroke-width="2"/><circle cx="15" cy="17" r="3" fill="#fff" stroke="#0b0a17" stroke-width="2"/><path d="M15 17L27 5" stroke="#0b0a17" stroke-width="3" stroke-linecap="round"/><path d="M24 3l4 1 1 4-3-1z" fill="#ffc22e" stroke="#0b0a17" stroke-width="2" stroke-linejoin="round"/></svg>',
+  guarda: '<svg viewBox="0 0 32 32"><path d="M16 3l11 4v8c0 7-5 12-11 14C10 27 5 22 5 15V7z" fill="#5fe08a" stroke="#0b0a17" stroke-width="3" stroke-linejoin="round"/><path d="M16 10v11M10.5 15.5h11" stroke="#fff" stroke-width="4" stroke-linecap="round"/><path d="M16 10v11M10.5 15.5h11" stroke="#0b0a17" stroke-width="1" stroke-linecap="round" opacity=".25"/></svg>',
+  triz: '<svg viewBox="0 0 32 32"><path d="M16 28S4 20 4 12a6 6 0 0 1 12-2 6 6 0 0 1 12 2c0 8-12 16-12 16z" fill="#ff5a4f" stroke="#0b0a17" stroke-width="3" stroke-linejoin="round"/><path d="M9 21l14-9" stroke="#fbeed6" stroke-width="5" stroke-linecap="round"/><path d="M9 21l14-9" stroke="#0b0a17" stroke-width="1.5" stroke-dasharray="2 2"/></svg>'
+};
 /* destaques do fim: pequenos prêmios tirados do que aconteceu na partida */
 function destaques(g) {
   var H = g.hist || [], vil = function (id) { return g.jogadores[id] && g.jogadores[id].papel === 'vilao'; };
@@ -781,17 +789,17 @@ function destaques(g) {
     });
   });
   function topo(o) { var m = null; Object.keys(o).forEach(function (k) { if (m == null || o[k] > o[m]) m = k; }); return m == null ? null : { id: Number(m), n: o[m] }; }
-  var d = topo(acerto); if (d) out.push({ id: d.id, ico: '🔎', t: 'Detetive', txt: 'Apontou para assassinos ' + d.n + (d.n === 1 ? ' vez' : ' vezes') });
-  var c = topo(cara); if (c) out.push({ id: c.id, ico: '🎭', t: 'Cara de pau', txt: 'Acusou inocentes ' + c.n + (c.n === 1 ? ' vez' : ' vezes') + ' sem piscar' });
-  var a = topo(recebeu); if (a && a.n >= 2) out.push({ id: a.id, ico: '🎯', t: 'Alvo preferido', txt: 'Recebeu ' + a.n + ' acusações' });
+  var d = topo(acerto); if (d) out.push({ id: d.id, ico: 'detetive', t: 'Detetive', txt: 'Apontou para assassinos ' + d.n + (d.n === 1 ? ' vez' : ' vezes') });
+  var c = topo(cara); if (c) out.push({ id: c.id, ico: 'cara', t: 'Cara de pau', txt: 'Acusou inocentes ' + c.n + (c.n === 1 ? ' vez' : ' vezes') + ' sem piscar' });
+  var a = topo(recebeu); if (a && a.n >= 2) out.push({ id: a.id, ico: 'alvo', t: 'Alvo preferido', txt: 'Recebeu ' + a.n + ' acusações' });
   var salvos = H.filter(function (h) { return h.t === 'noite' && h.salvo && h.ataque != null; });
   if (salvos.length) {
     var med = g.jogadores.filter(function (j) { return j.papel === 'medico'; })[0], s0 = salvos[0];
-    if (med && s0.protegido === s0.ataque) out.push({ id: med.id, ico: '🩺', t: 'Anjo da guarda', txt: 'Salvou ' + esc(g.jogadores[s0.ataque].nome) + ' na noite ' + s0.n });
-    else out.push({ id: s0.ataque, ico: '🍀', t: 'Por um triz', txt: 'Escapou do ataque na noite ' + s0.n });
+    if (med && s0.protegido === s0.ataque) out.push({ id: med.id, ico: 'guarda', t: 'Anjo da guarda', txt: 'Salvou ' + esc(g.jogadores[s0.ataque].nome) + ' na noite ' + s0.n });
+    else out.push({ id: s0.ataque, ico: 'triz', t: 'Por um triz', txt: 'Escapou do ataque na noite ' + s0.n });
   } else {
     var abs = H.filter(function (h) { return h.t === 'juri' && !h.culpado; })[0];
-    if (abs) out.push({ id: abs.reu, ico: '🍀', t: 'Por um triz', txt: 'Foi a julgamento e escapou' });
+    if (abs) out.push({ id: abs.reu, ico: 'triz', t: 'Por um triz', txt: 'Foi a julgamento e escapou' });
   }
   return out.slice(0, 4);
 }
@@ -799,7 +807,7 @@ function destaquesHtml() {
   var g = S.g; if (!g || !g.hist || !g.hist.length) return '';
   var d = destaques(g); if (!d.length) return '';
   return '<div class="destaques"><p class="rotulo">Destaques da partida</p><div class="dgrade">' + d.map(function (x) {
-    return '<div class="dcard">' + av(x.id) + '<div><b><span aria-hidden="true">' + x.ico + '</span> ' + x.t + '</b><span>' + esc(g.jogadores[x.id].nome) + '</span><small>' + x.txt + '</small></div></div>';
+    return '<div class="dcard dc-' + x.ico + '"><div class="dav">' + av(x.id) + '<i class="dico" aria-hidden="true">' + ICO_DEST[x.ico] + '</i></div><div><b>' + x.t + '</b><span>' + esc(g.jogadores[x.id].nome) + '</span><small>' + x.txt + '</small></div></div>';
   }).join('') + '</div></div>';
 }
 function placarHtml() {
