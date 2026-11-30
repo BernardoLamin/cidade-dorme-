@@ -1249,7 +1249,8 @@ function renderChat(forcar) {
   chat.btn.setAttribute('aria-expanded', String(!!S.chatAberto));
   chat.painel.hidden = !S.chatAberto;
   if (!S.chatAberto && !forcar) return;
-  chat.tabs.innerHTML = canais.map(function (c) { return '<button type="button" role="tab" data-canal="' + c + '" aria-selected="' + (c === S.chatCanal) + '">' + CANAIS[c] + '</button>'; }).join('');
+  S.novasCanal = S.novasCanal || {}; if (S.chatAberto) S.novasCanal[S.chatCanal] = 0;
+  chat.tabs.innerHTML = canais.map(function (c) { var n = c === S.chatCanal ? 0 : (S.novasCanal[c] || 0); return '<button type="button" role="tab" data-canal="' + c + '" aria-selected="' + (c === S.chatCanal) + '">' + CANAIS[c] + (n ? ' <span class="tabnovas" aria-label="' + n + ' novas">' + (n > 9 ? '9+' : n) + '</span>' : '') + '</button>'; }).join('');
   var lista = (S.chat || []).filter(function (m) { return m.canal === S.chatCanal; }).slice(-120);
   chat.msgs.innerHTML = lista.length ? lista.map(function (m) {
     if (m.sis) return '<p class="msg sis">' + esc(m.texto) + '</p>';
@@ -1275,6 +1276,7 @@ function receberMsg(m) {
   if (S.modo === 'tv') { feedTV(); if (!m.sis) CD.Som.tom(1320, 0.07, 'sine', 0.06); return; }
   if (m.de !== S.me && !m.sis && !(S.chatAberto && S.chatCanal === m.canal)) {
     S.naoLidas = (S.naoLidas || 0) + 1;
+    S.novasCanal = S.novasCanal || {}; S.novasCanal[m.canal] = (S.novasCanal[m.canal] || 0) + 1;
     if (!S.chatAberto) {
       chat.toast.innerHTML = '<b>' + esc(m.nome) + (m.bot ? (m.origem === 'ia' ? ' · IA' : ' · robô') : '') + (m.priv ? ' (cochicho)' : m.canal !== 'cidade' ? ' (' + CANAIS[m.canal] + ')' : '') + '</b> ' + esc(m.texto);
       chat.toast.classList.add('on'); clearTimeout(toastT);

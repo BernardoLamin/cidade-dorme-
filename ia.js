@@ -19,6 +19,7 @@ var NOME_PAPEL = { vilao: 'Assassino', medico: 'Médico', investigador: 'Investi
 
 /* ---------------- falas prontas ---------------- */
 var F = {
+  secretoOk: ['Fechado, vamos de {X} então.', 'Boa ideia, {X} é perigoso pra gente.', 'Pode ser {X}. Eu sigo você.'],
   secreto: ['Bora jogar a culpa em {X}, tá fácil.', 'Fechado. Hoje à noite vai ser {X}.', 'Fica quieto no debate, deixa que eu puxo pra {X}.', 'Cuidado, tão desconfiando de nós. Vamos de {X}.'],
   mortos: ['Morri sem entender nada, sério.', 'Daqui de cima eu aposto em {X}.', 'Pelo menos aqui ninguém me acusa mais.', 'Vocês viram o jeito do {X}? Eu tinha certeza.', 'Que vergonha morrer assim, gente.', 'Agora é torcer pela cidade. Eu voto em {X}, de longe.'],
   ultimas: ['Eu era inocente... achem quem fez isso.', 'Não confiem em ninguém. Ninguém mesmo.', 'Eu não vi nada. Estava escuro demais.', 'Cuidem de vocês. Eu não consegui.'],
@@ -276,7 +277,7 @@ function falaPronta(v, mem, tipo, extra) {
   if (tipo === 'reacao') return preencher(sortear(F.reacao), '', extra || '');
   if (tipo === 'defesaOutro') return sortear(F.defesaOutro);
   if (tipo === 'noite') return preencher(sortear(F.noiteParceiro), g.jogadores[extra].nome);
-  if (tipo === 'secreto') { var sa = suspeito(v, mem); return preencher(sortear(F.secreto), sa.id != null ? g.jogadores[sa.id].nome : 'alguém'); }
+  if (tipo === 'secreto') { var sa = mem.alvoParceiro != null && g.jogadores[mem.alvoParceiro].vivo ? mem.alvoParceiro : suspeito(v, mem).id; return preencher(sortear(mem.alvoParceiro != null ? F.secretoOk : F.secreto), sa != null ? g.jogadores[sa].nome : 'alguém'); }
   if (tipo === 'mortos') { var sm = suspeito(v, mem); return preencher(sortear(F.mortos), sm.id != null ? g.jogadores[sm.id].nome : 'alguém'); }
   if (me.papel === 'investigador') {
     for (var k in mem.inv) {
