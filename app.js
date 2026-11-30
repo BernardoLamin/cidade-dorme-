@@ -173,7 +173,7 @@ function eraTexto(j) { return j.papel === 'vilao' ? (um() ? 'era o Assassino!' :
 function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
 function av(id, cls) { var n = (S.avs && S.avs[id]) || (id % 8) + 1; return '<img class="av ' + (cls || '') + '" src="' + A + 'avatar_' + n + '.jpg" alt="">'; }
 /* rostos com expressão: usa a versão que existir (pavor → medo → normal) */
-var EXPR = { 1: { medo: 1, pavor: 1, desconfiado: 1 }, 2: { medo: 1, desconfiado: 1 }, 3: { medo: 1, desconfiado: 1 }, 4: { medo: 1, desconfiado: 1 }, 5: { desconfiado: 1 }, 6: { medo: 1, desconfiado: 1 }, 7: { medo: 1 }, 8: { medo: 1 } };
+var EXPR = { 1: { medo: 1, pavor: 1, desconfiado: 1 }, 2: { medo: 1, desconfiado: 1 }, 3: { medo: 1, desconfiado: 1 }, 4: { medo: 1, desconfiado: 1 }, 5: { desconfiado: 1 }, 6: { medo: 1, desconfiado: 1 }, 7: { medo: 1, desconfiado: 1 }, 8: { medo: 1, desconfiado: 1 } };
 function avE(id, cls, expr) {
   var n = (S.avs && S.avs[id]) || (id % 8) + 1, e = EXPR[n] || {};
   var usar = e[expr] ? expr : (expr === 'pavor' && e.medo ? 'medo' : null);
