@@ -275,13 +275,14 @@ function falar(api, i, tipo, extra) {
     var G2 = api.G(); if (!G2 || G2 !== G || !G2.g) return;
     var v2 = api.viewFor(i);
     if (tipo === 'noite' ? G2.fase !== 'noite' : (v2.chave !== chaveFase && tipo !== 'reacao')) return;
-    var texto = r && typeof r.mensagem === 'string' && r.mensagem.trim() ? r.mensagem.trim() : falaPronta(v2, mem, tipo, extra);
+    var daIA = !!(r && typeof r.mensagem === 'string' && r.mensagem.trim());
+    var texto = daIA ? r.mensagem.trim() : falaPronta(v2, mem, tipo, extra);
     if (r && r.suspeito) {
       var alvo = v2.g.jogadores.filter(function (j) { return j.nome.toLowerCase() === String(r.suspeito).toLowerCase().trim(); })[0];
       if (alvo && alvo.id !== i) mem.susp[alvo.id] = (mem.susp[alvo.id] || 0) + 1;
     }
     mem.falas++;
-    api.chatEnviar(i, canal, texto);
+    api.chatEnviar(i, canal, texto, false, daIA ? 'ia' : 'robo');
   });
 }
 
@@ -326,7 +327,7 @@ IA.tick = function (api) {
       var rev = v.g.jogadores[v.rev.id];
       agendar(entre(2000, 4000), function () { falar(api, i, 'reacao', NOME_PAPEL[rev.papel] ? NOME_PAPEL[rev.papel].toLowerCase() : ''); });
     }
-    if (v.tela === 'fim' && uma(mem, k) && Math.random() < 0.35) agendar(entre(2500, 6000), function () { api.chatEnviar(i, 'cidade', sortear(F.fim)); });
+    if (v.tela === 'fim' && uma(mem, k) && Math.random() < 0.35) agendar(entre(2500, 6000), function () { api.chatEnviar(i, 'cidade', sortear(F.fim), false, 'robo'); });
   });
 };
 var ACUSA = /(assassin|suspeit|culpad|mentind|mentiros|matou|vot(o|a|em|ar)\s|desconfi|saiu de casa|foi el|é el)/i;

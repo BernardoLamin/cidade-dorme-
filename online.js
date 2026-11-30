@@ -221,7 +221,7 @@ function clienteMsg(d) {
 
 /* ================= anfitrião ================= */
 function novoG(rede) {
-  return { rede: rede, codigo: '', fase: 'lobby', tela: 'lobby', slots: [], nA: 1, minutos: 2, vingador: true, eventos: true, g: null,
+  return { rede: rede, codigo: '', fase: 'lobby', tela: 'lobby', slots: [], nA: 1, minutos: 3, mesaOn: true, vingador: true, eventos: true, g: null, mesa: null,
     prontos: {}, feitos: {}, invs: {}, juri: {}, pulados: {}, revelados: {}, chat: [], chatSeq: 0, seq: 0, virada: false, vingou: false, manha: [] };
 }
 function slotHost() { return { nome: S.nomeOnline || 'Você', token: S.token, local: true, online: true, bot: false, av: S.meuAv }; }
@@ -255,6 +255,7 @@ function hostMsg(conn, d) {
   var pid = slotDaConn(conn); if (pid < 0) return;
   if (d.t === 'acao') hostAcao(pid, String(d.act || ''), d.v, d.sel);
   else if (d.t === 'chat') chatEnviar(pid, String(d.canal || ''), String(d.texto || ''));
+  else if (d.t === 'cochicho') cochichar(pid, Number(d.para), String(d.texto || ''));
   else if (d.t === 'voz') { G.slots[pid].voz = !!d.on; G.slots[pid].vozPeer = String(d.peer || '').slice(0, 64); transmitir(); }
 }
 function negar(conn, msg) { try { conn.send({ t: 'erro', msg: msg }); } catch (e) {} setTimeout(function () { try { conn.close(); } catch (e) {} }, 600); }
@@ -387,7 +388,7 @@ function viewFor(pid) {
     nA: G.nA, minutos: G.minutos, vingador: G.vingador, eventos: G.eventos,
     g: g ? sanitizar(pid) : null, rn: G.rn || null, rv: G.rv || null, rj: G.rj || null, rev: G.rev || null, placar: G.tela === 'fim' ? G.placar || null : null, pista: G.pista, pista2: G.pista2, carta: G.carta || null,
     inv: G.invs[pid] || null, virada: G.virada, vingou: G.vingou, fila: G.fila || null,
-    total: G.total || 0, resta: restante(), chatCanais: canaisVisiveis(pid), chatPode: podeEscrever(pid),
+    total: G.total || 0, resta: restante(), mesa: G.tela === 'debate' ? mesaView() : null, mesaOn: G.mesaOn !== false, chatCanais: canaisVisiveis(pid), chatPode: podeEscrever(pid),
     vozes: G.rede ? G.slots.map(function (s, i) { var p = s.local ? hostPeer : s.vozPeer; return s.voz && p && (s.local || s.online) ? { pid: i, peer: p } : null; }).filter(Boolean) : []
   };
 }
@@ -400,7 +401,7 @@ function comecarJogo() {
   G.fase = 'cartas'; G.tela = 'cartas';
   G.prontos = {}; G.feitos = {}; G.invs = {}; G.juri = {}; G.pulados = {}; G.revelados = {};
   G.rn = G.rv = G.rj = G.rev = null; G.pista = null; G.carta = null; G.fila = null; G.virada = false; G.vingou = false; G.manha = [];
-  G.chat = []; G.chatSeq = 0;
+  G.chat = []; G.chatSeq = 0; G.mesa = null;
   G.slots.forEach(function (s) { s.chatSig = ''; });
   if (CD.IA) CD.IA.novoJogo(api);
 }
@@ -422,6 +423,8 @@ function avancarManha() { var t = G.manha.shift(); if (t) { G.tela = t; G.fase =
 function abrirDebate() {
   G.total = Math.round(G.minutos * 60 * (G.g.evento === 'tempestade' ? 0.5 : 1)); G.inicio = Date.now();
   G.fase = 'publico'; G.tela = 'debate';
+  G.mesa = G.mesaOn === false ? null : { fala: null, fila: [], acus: [], diz: (G.mesa && G.mesa.diz) || {}, inv: (G.mesa && G.mesa.inv) || [], reac: [], seq: (G.mesa && G.mesa.seq) || 0 };
+  if (G.mesa) chatSistema('cidade', 'O debate começou. Peça a palavra, acuse com um motivo, defenda-se.');
 }
 function aposRev() {
   G.virada = false;
@@ -466,8 +469,8 @@ function hostAcao(pid, act, v, sel) {
   var g = G.g, ok = true, num = sel == null || sel === 'nenhum' ? null : Number(sel);
   switch (act) {
     case 'nA': if (G.fase === 'lobby') G.nA = Number(v) === 2 && G.slots.length >= 8 ? 2 : 1; break;
-    case 'min': if (G.fase === 'lobby') G.minutos = [1, 2, 3].indexOf(Number(v)) >= 0 ? Number(v) : 2; break;
-    case 'tog': if (G.fase === 'lobby' && (v === 'vingador' || v === 'eventos')) G[v] = !G[v]; break;
+    case 'min': if (G.fase === 'lobby') G.minutos = [1, 2, 3, 4, 5].indexOf(Number(v)) >= 0 ? Number(v) : 3; break;
+    case 'tog': if (G.fase === 'lobby' && (v === 'vingador' || v === 'eventos' || v === 'mesaOn')) G[v] = !G[v]; break;
     case 'addBot': if (G.fase === 'lobby' && G.slots.length < MAX) adicionarBot(); break;
     case 'rmBot': if (G.fase === 'lobby') { var b = ultimoBot(); if (b > 0) G.slots.splice(b, 1); } break;
     case 'comecar': if (G.fase === 'lobby' && G.slots.length >= MIN) comecarJogo(); else ok = false; break;
@@ -523,19 +526,114 @@ function hostAcao(pid, act, v, sel) {
     case 'aposVeredito': if (G.tela === 'veredito') { if (G.rj.culpado) revelar(G.rv.acusado, 'voto'); else abrirNoite(); } break;
     case 'anoitecer': if (G.tela === 'resultadoVoto' && G.rv.acusado == null) abrirNoite(); break;
     case 'pular': pularOffline(); break;
-    default: ok = false;
+    default: ok = mesaAcao(pid, act, String(v == null ? '' : v));
   }
   if (ok) transmitir();
 }
 
+
+/* ================= mesa de conversa (debate realista) =================
+   Pedir a palavra (fila de 30 s), acusar com motivo (o acusado ganha direito de resposta), apoiar ou discordar,
+   dizer qual é seu papel (pode mentir), contar o que investigou, reagir e cochichar. Tudo passa pelo anfitrião. */
+var FALA_S = 30;
+var MOTIVOS = ['Está quieto demais', 'Mudou a história', 'Defende demais alguém', 'Acusou sem motivo', 'A reação não bate', 'Só um pressentimento'];
+var PAPEL_DIZ = { inocente: 'Inocente', medico: 'Médico', investigador: 'Investigador', vingador: 'Vingador' };
+var REAC = { mentira: 'Mentira!', prova: 'Prova!', concordo: 'Concordo', suspeito: 'Suspeito...', calma: 'Calma aí!' };
+var cochichoAviso = {};
+function nomeSlot(i) { return G.slots[i] ? G.slots[i].nome : '?'; }
+function proximaFala() {
+  var m = G.mesa; m.fala = null;
+  while (m.fila.length) { var p = m.fila.shift(); if (vivo(p)) { m.fala = { pid: p, ate: Date.now() + FALA_S * 1000 }; break; } }
+}
+function darPalavra(pid, frente) {
+  var m = G.mesa;
+  if (m.fala && m.fala.pid === pid) return;
+  m.fila = m.fila.filter(function (x) { return x !== pid; });
+  if (frente) m.fila.unshift(pid); else m.fila.push(pid);
+  if (!m.fala) proximaFala();
+}
+function mesaAcao(pid, act, v) {
+  var m = G.mesa;
+  if (!m || G.tela !== 'debate' || !vivo(pid)) return false;
+  var p = v.split(':'), a = Number(p[0]), b = p[1];
+  switch (act) {
+    case 'palavra':
+      if (m.fala && m.fala.pid === pid) proximaFala();
+      else if (m.fila.indexOf(pid) >= 0) m.fila = m.fila.filter(function (x) { return x !== pid; });
+      else darPalavra(pid, false);
+      return true;
+    case 'acusarM':
+      var mi = Number(b);
+      if (a === pid || !vivo(a) || !MOTIVOS[mi]) return false;
+      var velha = m.acus.filter(function (x) { return x.de === pid; })[0];
+      if (velha && velha.alvo === a && velha.m === mi) return false;
+      m.acus = m.acus.filter(function (x) { return x.de !== pid; });
+      m.acus.push({ id: ++m.seq, de: pid, alvo: a, m: mi, apoio: [], contra: [] });
+      chatSistema('cidade', nomeSlot(pid) + ' acusa ' + nomeSlot(a) + ': "' + MOTIVOS[mi] + '". ' + nomeSlot(a) + ' tem direito de resposta.');
+      darPalavra(a, true);
+      return true;
+    case 'apoiar':
+      var ac = m.acus.filter(function (x) { return x.id === a; })[0];
+      if (!ac || ac.de === pid) return false;
+      var lado = b === '1' ? 'apoio' : 'contra', outro = b === '1' ? 'contra' : 'apoio';
+      ac[outro] = ac[outro].filter(function (x) { return x !== pid; });
+      if (ac[lado].indexOf(pid) >= 0) ac[lado] = ac[lado].filter(function (x) { return x !== pid; }); else ac[lado].push(pid);
+      return true;
+    case 'dizer':
+      if (!PAPEL_DIZ[v]) return false;
+      var antes = m.diz[pid];
+      if (antes === v) return false;
+      m.diz[pid] = v;
+      chatSistema('cidade', antes ? nomeSlot(pid) + ' mudou a versão: antes dizia ser ' + PAPEL_DIZ[antes] + ', agora diz ser ' + PAPEL_DIZ[v] + '.' : nomeSlot(pid) + ' diz que é ' + (v === 'inocente' ? 'inocente' : 'o ' + PAPEL_DIZ[v]) + '.');
+      return true;
+    case 'contar':
+      if (a === pid || !G.g.jogadores[a]) return false;
+      var saiu = b === '1';
+      m.inv = m.inv.filter(function (x) { return !(x.de === pid && x.alvo === a); });
+      m.inv.push({ de: pid, alvo: a, saiu: saiu, dia: G.g.dia });
+      chatSistema('cidade', nomeSlot(pid) + ' diz que investigou ' + nomeSlot(a) + ': ' + (saiu ? 'SAIU de casa à noite.' : 'ficou em casa.'));
+      return true;
+    case 'reagir':
+      if (!REAC[b]) return false;
+      var agora = Date.now();
+      if (m.reac.some(function (x) { return x.de === pid && agora - x.t < 2500; })) return false;
+      m.reac.push({ id: ++m.seq, de: pid, alvo: isNaN(a) || a < 0 ? -1 : a, tipo: b, t: agora });
+      if (m.reac.length > 8) m.reac.shift();
+      return true;
+  }
+  return false;
+}
+function mesaView() {
+  var m = G.mesa; if (!m) return null;
+  var agora = Date.now();
+  return { fala: m.fala ? { pid: m.fala.pid, resta: Math.max(0, Math.ceil((m.fala.ate - agora) / 1000)) } : null, fila: m.fila.slice(), acus: m.acus, diz: m.diz, inv: m.inv,
+    reac: m.reac.filter(function (x) { return agora - x.t < 6000; }) };
+}
+setInterval(function () {
+  if (!G || S.modo !== 'host' || !G.mesa || G.tela !== 'debate' || !G.mesa.fala) return;
+  if (Date.now() >= G.mesa.fala.ate) { proximaFala(); transmitir(); }
+}, 500);
+function cochichar(pid, para, texto) {
+  if (!G || !G.g || !podeEscrever(pid).cidade || !vivo(para) || para === pid) return;
+  texto = texto.replace(/\s+/g, ' ').trim().slice(0, 220); if (!texto) return;
+  var s = G.slots[pid];
+  var m = { id: ++G.chatSeq, canal: 'cidade', de: pid, nome: s.nome, texto: texto, priv: [pid, para], paraNome: nomeSlot(para) };
+  G.chat.push(m); if (G.chat.length > 300) G.chat.shift();
+  enviarPara(pid, { t: 'msg', m: m });
+  if (!G.slots[para].bot) enviarPara(para, { t: 'msg', m: m });
+  var k = pid + '-' + para;
+  if (!cochichoAviso[k] || Date.now() - cochichoAviso[k] > 25000) { cochichoAviso[k] = Date.now(); chatSistema('cidade', s.nome + ' cochichou alguma coisa para ' + nomeSlot(para) + '...'); }
+}
+
 /* ================= chat ================= */
-function chatEnviar(pid, canal, texto, sistema) {
+function chatEnviar(pid, canal, texto, sistema, origem) {
   if (!G) return;
   texto = String(texto).replace(/\s+/g, ' ').trim().slice(0, 220);
   if (!texto || ['cidade', 'assassinos', 'mortos'].indexOf(canal) < 0) return;
   if (!sistema && !podeEscrever(pid)[canal]) return;
   var s = sistema ? null : G.slots[pid];
   var m = { id: ++G.chatSeq, canal: canal, de: sistema ? -1 : pid, nome: s ? s.nome : '', texto: texto, bot: !!(s && s.bot), sis: !!sistema };
+  if (m.bot) m.origem = origem === 'ia' ? 'ia' : 'robo';
   G.chat.push(m); if (G.chat.length > 300) G.chat.shift();
   G.slots.forEach(function (sl, i) { if (!sl.bot && canaisVisiveis(i).indexOf(canal) >= 0) enviarPara(i, { t: 'msg', m: m }); });
   if (CD.IA) CD.IA.aoChat(m, api);
@@ -548,11 +646,11 @@ function enviarPara(i, msg) {
 }
 function enviarChatCompleto(i) {
   var vis = canaisVisiveis(i);
-  enviarPara(i, { t: 'chatfull', lista: G.chat.filter(function (m) { return vis.indexOf(m.canal) >= 0; }).slice(-120) });
+  enviarPara(i, { t: 'chatfull', lista: G.chat.filter(function (m) { return vis.indexOf(m.canal) >= 0 && (!m.priv || m.priv.indexOf(i) >= 0); }).slice(-120) });
 }
 function chatVisivel(pid, n) {
   var vis = canaisVisiveis(pid);
-  return G.chat.filter(function (m) { return vis.indexOf(m.canal) >= 0; }).slice(-(n || 30));
+  return G.chat.filter(function (m) { return vis.indexOf(m.canal) >= 0 && (!m.priv || m.priv.indexOf(pid) >= 0); }).slice(-(n || 30));
 }
 
 /* ================= aplicar o que o anfitrião mandou ================= */
@@ -565,7 +663,8 @@ function aplicarView(v) {
   S.g = v.g; S.rn = v.rn; S.rv = v.rv; S.rj = v.rj; S.rev = v.rev; S.pista = v.pista; S.pista2 = v.pista2; S.placar = v.placar; S.carta = v.carta; S.inv = v.inv;
   S.vingou = v.vingou; S.total = v.total; S.resta = v.resta; S.esperando = v.esperando; S.offlinePend = v.offlinePend; S.aguardeMsg = v.aguardeMsg;
   S.fase = v.fase; S.fila = v.tela === 'resultadoVoto' && v.fila ? v.fila : [v.me]; S.idx = 0;
-  S.chatCanais = v.chatCanais; S.chatPode = v.chatPode; S.chave = v.chave;
+  S.chatCanais = v.chatCanais; S.chatPode = v.chatPode; S.chave = v.chave; S.mesa = v.mesa; S.mesaOn = v.mesaOn;
+  if (v.tela !== 'debate') S.mesaAlvo = null;
   if (CD.Mic) CD.Mic.sincronizar(v);
   var eu = S.g && S.g.jogadores[v.me];
   if (mudou) {
@@ -574,12 +673,15 @@ function aplicarView(v) {
     CD.render(true);
   } else if (vira) {
     S.virada = true; S.animar = true; u.somRevelacao(); CD.render(false);
+  } else if (v.tela === 'debate' && S.mesa) {
+    if (document.getElementById('mesa')) atualizarMesa(); else CD.render(false);
   } else if (ATUALIZA[v.tela]) {
     if (v.tela === 'acao' && S.sel === undefined && eu && eu.papel === 'vilao' && S.g.acoes.ataque != null) S.sel = S.g.acoes.ataque;
     var foco = document.activeElement;
     if (foco && foco.tagName === 'INPUT' && document.getElementById('app').contains(foco)) S.renderPendente = true;
     else CD.render(false);
   }
+  if (v.tela === 'debate') sinaisMesa();
   renderChat();
 }
 document.addEventListener('focusout', function () {
@@ -619,7 +721,7 @@ T.lobby = function () {
   var resumo = (S.nA === 1 ? '1 assassino' : '2 assassinos') + ', 1 médico, 1 investigador' + (temV ? ', 1 vingador' : '') + ' e ' + Math.max(0, n - 2 - S.nA - (temV ? 1 : 0)) + ' inocentes.';
   var topo = S.rede
     ? '<div class="sala"><div><span class="rotulo">Código da sala</span><b>' + esc(S.codigo) + '</b></div>' + btn('copiar', 'Copiar convite', 'sec mini') + '</div>' +
-      '<p>' + (host ? 'Cada jogador abre o jogo no próprio celular e entra com este código. Faltou gente? Complete com agentes.' : 'Você está na sala. ' + esc(S.hostNome) + ' começa a partida quando todos chegarem.') + '</p>'
+      '<p>' + (host ? 'Cada jogador abre o jogo no próprio celular e entra com este código. Só pessoas é o jeito mais real; agentes são opcionais para completar a mesa.' : 'Você está na sala. ' + esc(S.hostNome) + ' começa a partida quando todos chegarem.') + '</p>'
     : '<div><p class="rotulo">Jogo solo</p><h1 tabindex="-1" style="margin-top:4px">Você contra a cidade</h1><p style="margin-top:6px">Os outros moradores são agentes de IA. Eles mentem, desconfiam e votam. Converse com eles pelo chat.</p></div>';
   var ia = '';
   if (host && bots > 0 && CD.IA) ia = CD.IA.painel();
@@ -628,7 +730,8 @@ T.lobby = function () {
     (host ? '<div class="linha">' + btn('addBot', 'Adicionar agente', 'sec mini') + btn('rmBot', 'Remover agente', 'sec mini') + '</div>' : '') +
     ia +
     grupo('Assassinos', seg('nA', 1, S.nA, '1', !host) + seg('nA', 2, S.nA, '2 (só com 8)', !host || n < 8)) +
-    grupo('Tempo de debate', seg('min', 1, S.minutos, '1 min', !host) + seg('min', 2, S.minutos, '2 min', !host) + seg('min', 3, S.minutos, '3 min', !host)) +
+    grupo('Tempo de debate', seg('min', 2, S.minutos, '2 min', !host) + seg('min', 3, S.minutos, '3 min', !host) + seg('min', 4, S.minutos, '4 min', !host) + seg('min', 5, S.minutos, '5 min', !host)) +
+    grupo('Debate', '<button type="button" class="seg" data-act="tog" data-v="mesaOn" aria-pressed="' + (S.mesaOn !== false) + '"' + (host ? '' : ' disabled') + '>Mesa de conversa</button>') +
     grupo('Extras', '<button type="button" class="seg" data-act="tog" data-v="vingador" aria-pressed="' + S.vingador + '"' + (host ? '' : ' disabled') + '>Vingador</button>' +
       '<button type="button" class="seg" data-act="tog" data-v="eventos" aria-pressed="' + S.eventos + '"' + (host ? '' : ' disabled') + '>Eventos</button>') +
     '<p class="aviso">' + (n >= MIN ? 'Nesta partida: ' + resumo : 'Faltam ' + (MIN - n) + ' jogadores para começar (mínimo ' + MIN + ').') + '</p>' +
@@ -664,6 +767,99 @@ T.espera = function () {
     '<p>Assista em silêncio e não dê dicas. No chat dos mortos você pode conversar com quem já caiu.</p>' + listaEspera() + '<div class="cresce"></div>' + rodapeHost() + '</div>'];
 };
 
+
+/* ================= mesa de conversa: tela ================= */
+var debateOrig = T.debate;
+function pessoaNome(i) { return S.g && S.g.jogadores[i] ? S.g.jogadores[i].nome : nomeDe(i); }
+function mesaHtml() {
+  var M = S.mesa, g = S.g, eu = g.jogadores[S.me], euVivo = eu && eu.vivo, h = '';
+  /* quem fala */
+  if (M.fala) {
+    var f = M.fala, minha = f.pid === S.me;
+    h += '<div class="falando' + (minha ? ' minha' : '') + '">' + av(f.pid, 'g') + '<div class="cresce1"><small>' + (minha ? 'Sua vez de falar' : 'Com a palavra') + '</small><b>' + esc(pessoaNome(f.pid)) + '</b>' +
+      '<div class="barra fina"><i id="falaBarra" style="width:' + Math.round(f.resta / FALA_S * 100) + '%"></i></div></div><span class="falaT" id="falaT" data-r="' + f.resta + '">' + f.resta + 's</span></div>';
+  } else h += '<div class="falando vazio"><div><small>Ninguém com a palavra</small><b>Peça a palavra e fale (voz ou chat)</b></div></div>';
+  if (M.fila.length) h += '<p class="filaw">Na fila: ' + M.fila.map(function (i) { return '<span>' + esc(pessoaNome(i)) + '</span>'; }).join(' → ') + '</p>';
+  if (euVivo) {
+    var est = M.fala && M.fala.pid === S.me ? 'Passar a palavra' : M.fila.indexOf(S.me) >= 0 ? 'Sair da fila (' + (M.fila.indexOf(S.me) + 1) + 'º)' : 'Pedir a palavra';
+    h += '<button type="button" class="btn ' + (est === 'Pedir a palavra' ? '' : 'sec') + ' mini2" data-act="palavra">' + est + '</button>';
+  }
+  /* a mesa */
+  var nAc = {}; M.acus.forEach(function (a) { nAc[a.alvo] = (nAc[a.alvo] || 0) + 1; });
+  var reacDe = {}; M.reac.forEach(function (r) { reacDe[r.de] = r; });
+  h += '<p class="rotulo" style="margin-top:4px">Toque em alguém para acusar, reagir ou cochichar</p><div class="mesa">' + g.jogadores.map(function (j) {
+    var tags = '';
+    if (M.diz[j.id]) tags += '<small class="tag diz">diz: ' + PAPEL_DIZ[M.diz[j.id]] + '</small>';
+    if (j.vivo && g.alibis.indexOf(j.id) >= 0) tags += '<small class="tag">álibi</small>';
+    if (nAc[j.id]) tags += '<small class="tag acu">acusado ×' + nAc[j.id] + '</small>';
+    M.inv.forEach(function (x) { if (x.alvo === j.id) tags += '<small class="tag ' + (x.saiu ? 'acu' : 'ok') + '">' + esc(pessoaNome(x.de)) + ': ' + (x.saiu ? 'saiu' : 'ficou') + '</small>'; });
+    var r = reacDe[j.id], bolha = r ? '<span class="bolha">' + REAC[r.tipo] + (r.alvo >= 0 ? ' → ' + esc(pessoaNome(r.alvo)) : '') + '</span>' : '';
+    var cls = 'pessoa' + (j.vivo ? '' : ' fora') + (M.fala && M.fala.pid === j.id ? ' fala' : '') + (S.mesaAlvo === j.id ? ' sel' : '');
+    return '<button type="button" class="' + cls + '" data-act="mAlvo" data-v="' + j.id + '"' + (j.vivo && euVivo ? '' : ' disabled') + ' aria-pressed="' + (S.mesaAlvo === j.id) + '">' + bolha + av(j.id, j.vivo ? '' : 'fora') +
+      '<b>' + esc(j.nome) + (j.id === S.me ? ' (você)' : '') + '</b>' + tags + '</button>';
+  }).join('') + '</div>';
+  /* painel da pessoa escolhida */
+  var a = S.mesaAlvo;
+  if (euVivo && a != null && g.jogadores[a] && g.jogadores[a].vivo) {
+    if (a === S.me) {
+      h += '<div class="folha"><div class="folhacab"><b>Dizer para a cidade</b>' + btn('mFechar', 'Fechar', 'sec mini') + '</div><p class="aviso">Você pode falar a verdade... ou mentir. Mudar de versão depois chama atenção.</p><div class="chips">' +
+        Object.keys(PAPEL_DIZ).map(function (k) { return '<button type="button" class="chip" data-act="dizer" data-v="' + k + '" aria-pressed="' + (M.diz[S.me] === k) + '">Sou ' + (k === 'inocente' ? 'inocente' : 'o ' + PAPEL_DIZ[k]) + '</button>'; }).join('') + '</div></div>';
+    } else {
+      var nm = esc(pessoaNome(a)), minhaAc = M.acus.filter(function (x) { return x.de === S.me; })[0];
+      h += '<div class="folha"><div class="folhacab"><b>' + nm + '</b>' + btn('mFechar', 'Fechar', 'sec mini') + '</div>' +
+        '<p class="rotulo">Acusar ' + nm + ' porque...</p><div class="chips">' + MOTIVOS.map(function (t, i) {
+          return '<button type="button" class="chip acu" data-act="acusarM" data-v="' + a + ':' + i + '" aria-pressed="' + !!(minhaAc && minhaAc.alvo === a && minhaAc.m === i) + '">' + t + '</button>'; }).join('') + '</div>' +
+        '<p class="rotulo">Reagir</p><div class="chips">' + Object.keys(REAC).map(function (k) { return '<button type="button" class="chip" data-act="reagir" data-v="' + a + ':' + k + '">' + REAC[k] + '</button>'; }).join('') + '</div>' +
+        '<p class="rotulo">Contar o que investigou (verdade ou blefe)</p><div class="chips"><button type="button" class="chip acu" data-act="contar" data-v="' + a + ':1">' + nm + ' saiu de casa</button><button type="button" class="chip ok" data-act="contar" data-v="' + a + ':0">' + nm + ' ficou em casa</button></div>' +
+        '<button type="button" class="btn sec mini2" data-act="mCochichar" data-v="' + a + '">Cochichar com ' + nm + '</button></div>';
+    }
+  }
+  /* acusações abertas */
+  if (M.acus.length) h += '<p class="rotulo">Acusações na mesa</p>' + M.acus.slice().reverse().map(function (x) {
+    var ap = x.apoio.indexOf(S.me) >= 0, ct = x.contra.indexOf(S.me) >= 0, podeVotar = euVivo && x.de !== S.me;
+    return '<div class="acus">' + av(x.de) + '<div class="cresce1"><b>' + esc(pessoaNome(x.de)) + ' acusa ' + esc(pessoaNome(x.alvo)) + '</b><small>"' + MOTIVOS[x.m] + '"</small></div>' +
+      '<button type="button" class="chip acu" data-act="apoiar" data-v="' + x.id + ':1" aria-pressed="' + ap + '"' + (podeVotar ? '' : ' disabled') + '>Apoio ' + x.apoio.length + '</button>' +
+      '<button type="button" class="chip ok" data-act="apoiar" data-v="' + x.id + ':0" aria-pressed="' + ct + '"' + (podeVotar ? '' : ' disabled') + '>Discordo ' + x.contra.length + '</button></div>';
+  }).join('');
+  return h;
+}
+T.debate = function () {
+  if (!u.online() || !S.mesa || !S.g) return debateOrig();
+  return ['dia', cena('dia.jpg', 'baixa') + '<div class="corpo"><div class="debtopo"><div><p class="rotulo">Dia ' + S.g.dia + ' · debate</p><h1 tabindex="-1" id="chamada">Quem parece suspeito?</h1></div>' +
+    '<div class="cartao relmini"><span class="relogio" id="relogio" role="timer"></span><div class="barra"><i id="barra"></i></div></div></div>' +
+    '<div id="mesa">' + mesaHtml() + '</div><div class="cresce"></div>' + btn('irVotar', 'Encerrar e ir para a acusação secreta') + '</div>'];
+};
+var reacVista = 0, falaVista = -1, acusVista = 0;
+function sinaisMesa() {
+  var M = S.mesa; if (!M) return;
+  M.reac.forEach(function (r) {
+    if (r.id <= reacVista) return; reacVista = r.id;
+    if (r.de !== S.me) { mostrarAviso('<b>' + esc(pessoaNome(r.de)) + ':</b> ' + REAC[r.tipo] + (r.alvo >= 0 ? ' → ' + (r.alvo === S.me ? 'você' : esc(pessoaNome(r.alvo))) : '')); CD.Som.tom(r.tipo === 'mentira' ? 220 : 660, 0.12, 'square', 0.06); }
+  });
+  M.acus.forEach(function (x) {
+    if (x.id <= acusVista) return; acusVista = x.id;
+    if (x.alvo === S.me) { mostrarAviso('<b>' + esc(pessoaNome(x.de)) + ' acusou você!</b> "' + MOTIVOS[x.m] + '". Você fala em seguida.'); u.vibrar([120, 60, 120]); CD.Som.martelo(); }
+  });
+  var f = M.fala ? M.fala.pid : -1;
+  if (f !== falaVista) { falaVista = f; if (f === S.me) { mostrarAviso('<b>Sua vez de falar.</b> Você tem ' + FALA_S + ' segundos.'); u.vibrar(200); CD.Som.sino(); } }
+}
+function atualizarMesa() {
+  var el = document.getElementById('mesa'); if (!el || !S.mesa) return;
+  el.innerHTML = mesaHtml();
+}
+/* contagem da fala no próprio celular, sem esperar o anfitrião */
+setInterval(function () {
+  var t = document.getElementById('falaT'); if (!t) return;
+  var r = Math.max(0, Number(t.dataset.r) - 1); t.dataset.r = r; t.textContent = r + 's';
+  var b = document.getElementById('falaBarra'); if (b) b.style.width = Math.round(r / FALA_S * 100) + '%';
+  if (r <= 5 && r > 0 && S.mesa && S.mesa.fala && S.mesa.fala.pid === S.me) CD.Som.tique();
+}, 1000);
+var MESA_UI = {
+  mAlvo: function (v) { var i = Number(v); S.mesaAlvo = S.mesaAlvo === i ? null : i; atualizarMesa(); },
+  mFechar: function () { S.mesaAlvo = null; atualizarMesa(); },
+  mCochichar: function (v) { S.cochPara = Number(v); S.chatCanal = 'cidade'; S.mesaAlvo = null; atualizarMesa(); abrirChat(true); }
+};
+
 /* ================= ganchos no app ================= */
 var MENU = {
   criarSala: function () { criarSala(0); },
@@ -694,6 +890,7 @@ var MENU = {
 };
 CD.interceptar = function (act, b) {
   if (MENU[act]) { MENU[act](b.dataset.v, b); return true; }
+  if (MESA_UI[act]) { MESA_UI[act](b.dataset.v, b); return true; }
   if (!u.online()) return false;
   if (act === 'sel' || act === 'selJ' || act === 'virar') return false;
   var a = act;
@@ -763,11 +960,12 @@ function montarChat() {
     '<div class="chatcab"><div class="chattabs" id="chatTabs" role="tablist"></div><button type="button" class="chatfechar" id="chatFechar" aria-label="Fechar o chat">' +
     '<svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button></div>' +
     '<div class="msgs" id="chatMsgs" role="log" aria-live="polite"></div>' +
-    '<form class="chatform" id="chatForm"><label class="sr" for="chatInput">Mensagem</label><input id="chatInput" type="text" maxlength="200" autocomplete="off" placeholder="Escreva...">' +
+    '<button type="button" class="cochbar" id="cochBar" hidden></button><form class="chatform" id="chatForm"><label class="sr" for="chatInput">Mensagem</label><input id="chatInput" type="text" maxlength="200" autocomplete="off" placeholder="Escreva...">' +
     '<button type="submit" class="chatenviar" aria-label="Enviar"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12l16-8-6 16-2-7z" fill="currentColor"/></svg></button></form></div>';
   document.body.appendChild(root);
   chat = { root: root, btn: root.querySelector('#chatBtn'), badge: root.querySelector('.badge'), painel: root.querySelector('#chatPainel'), tabs: root.querySelector('#chatTabs'),
-    msgs: root.querySelector('#chatMsgs'), form: root.querySelector('#chatForm'), input: root.querySelector('#chatInput'), toast: root.querySelector('#chatToast') };
+    msgs: root.querySelector('#chatMsgs'), coch: root.querySelector('#cochBar'), form: root.querySelector('#chatForm'), input: root.querySelector('#chatInput'), toast: root.querySelector('#chatToast') };
+  chat.coch.addEventListener('click', function () { S.cochPara = null; renderChat(true); });
   chat.btn.addEventListener('click', function () { CD.Som.init(); abrirChat(!S.chatAberto); });
   root.querySelector('#chatFechar').addEventListener('click', function () { abrirChat(false); });
   chat.tabs.addEventListener('click', function (e) { var t = e.target.closest('[data-canal]'); if (t) { S.chatCanal = t.dataset.canal; renderChat(true); } });
@@ -777,6 +975,11 @@ function montarChat() {
     var canal = S.chatCanal || 'cidade';
     if (!S.chatPode || !S.chatPode[canal]) return;
     chat.input.value = '';
+    if (canal === 'cidade' && S.cochPara != null) {
+      if (S.souHost) cochichar(0, S.cochPara, txt);
+      else if (Rede.conn) { try { Rede.conn.send({ t: 'cochicho', para: S.cochPara, texto: txt }); } catch (x) {} }
+      return;
+    }
     if (S.souHost) chatEnviar(0, canal, txt);
     else if (Rede.conn) { try { Rede.conn.send({ t: 'chat', canal: canal, texto: txt }); } catch (x) {} }
   });
@@ -809,12 +1012,17 @@ function renderChat(forcar) {
   chat.msgs.innerHTML = lista.length ? lista.map(function (m) {
     if (m.sis) return '<p class="msg sis">' + esc(m.texto) + '</p>';
     var minha = m.de === S.me;
-    return '<div class="msg' + (minha ? ' minha' : '') + '">' + (minha ? '' : '<b>' + esc(m.nome) + (m.bot ? ' <i>agente</i>' : '') + '</b>') + '<span>' + esc(m.texto) + '</span></div>';
+    if (m.priv) return '<div class="msg coch' + (minha ? ' minha' : '') + '"><b>' + (minha ? 'Cochicho para ' + esc(m.paraNome) : 'Cochicho de ' + esc(m.nome)) + '</b><span>' + esc(m.texto) + '</span></div>';
+    return '<div class="msg' + (minha ? ' minha' : '') + '">' + (minha ? '' : '<b>' + esc(m.nome) + (m.bot ? (m.origem === 'ia' ? ' <i class="ia" title="Resposta criada pelo Gemini">agente · IA</i>' : ' <i class="robo" title="Fala pronta, sem IA">agente · robô</i>') : '') + '</b>') + '<span>' + esc(m.texto) + '</span></div>';
   }).join('') : '<p class="msg sis">Nenhuma mensagem ainda.</p>';
   chat.msgs.scrollTop = chat.msgs.scrollHeight;
   var pode = S.chatPode && S.chatPode[S.chatCanal];
   chat.input.disabled = !pode; chat.form.querySelector('button').disabled = !pode;
-  chat.input.placeholder = pode ? (S.chatCanal === 'assassinos' ? 'Só seu parceiro lê isto...' : 'Escreva...') : motivo(S.chatCanal);
+  var coch = S.cochPara != null && S.chatCanal === 'cidade' && pode && S.g && S.g.jogadores[S.cochPara] && S.g.jogadores[S.cochPara].vivo;
+  if (!coch && S.cochPara != null && !(S.g && S.g.jogadores[S.cochPara] && S.g.jogadores[S.cochPara].vivo)) S.cochPara = null;
+  chat.coch.hidden = !coch;
+  if (coch) chat.coch.innerHTML = 'Cochichando com <b>' + esc(S.g.jogadores[S.cochPara].nome) + '</b> · só ' + esc(S.g.jogadores[S.cochPara].nome) + ' lê. Toque para falar com todos';
+  chat.input.placeholder = coch ? 'Cochicho para ' + S.g.jogadores[S.cochPara].nome + '...' : pode ? (S.chatCanal === 'assassinos' ? 'Só seu parceiro lê isto...' : 'Escreva...') : motivo(S.chatCanal);
 }
 var toastT = null;
 function receberMsg(m) {
@@ -823,13 +1031,18 @@ function receberMsg(m) {
   if (m.de !== S.me && !m.sis && !(S.chatAberto && S.chatCanal === m.canal)) {
     S.naoLidas = (S.naoLidas || 0) + 1;
     if (!S.chatAberto) {
-      chat.toast.innerHTML = '<b>' + esc(m.nome) + (m.canal !== 'cidade' ? ' (' + CANAIS[m.canal] + ')' : '') + '</b> ' + esc(m.texto);
+      chat.toast.innerHTML = '<b>' + esc(m.nome) + (m.bot ? (m.origem === 'ia' ? ' · IA' : ' · robô') : '') + (m.priv ? ' (cochicho)' : m.canal !== 'cidade' ? ' (' + CANAIS[m.canal] + ')' : '') + '</b> ' + esc(m.texto);
       chat.toast.classList.add('on'); clearTimeout(toastT);
       toastT = setTimeout(function () { chat.toast.classList.remove('on'); }, 4200);
       CD.Som.tom(1320, 0.07, 'sine', 0.08);
     }
   }
   renderChat(S.chatAberto);
+}
+function mostrarAviso(html) {
+  montarChat();
+  chat.toast.innerHTML = html; chat.toast.classList.add('on'); clearTimeout(toastT);
+  toastT = setTimeout(function () { chat.toast.classList.remove('on'); }, 3800);
 }
 CD.renderChat = renderChat;
 })();

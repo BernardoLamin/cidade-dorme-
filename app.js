@@ -247,7 +247,7 @@ var TELAS = {
         return '<button type="button" data-act="escAv" data-v="' + n + '" aria-pressed="' + (S.meuAv === n) + '" aria-label="Personagem ' + n + '"><img src="' + A + 'avatar_' + n + '.jpg" alt=""></button>';
       }).join('') + '</div></div>' +
       '<label class="campo"><span class="rotulo">Seu nome</span><input type="text" maxlength="12" autocomplete="off" data-campo="nomeOnline" value="' + esc(S.nomeOnline) + '" placeholder="Como te chamam?"></label>' +
-      btn('criarSala', 'Criar sala online') +
+      btn('criarSala', 'Criar sala com amigos') +
       '<div class="ou"><span>ou entre numa sala</span></div>' +
       '<div class="linha" style="align-items:flex-end"><label class="campo" style="flex:1"><span class="rotulo">Código da sala</span><input type="text" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" data-campo="codigo" value="' + esc(S.codigo) + '" placeholder="Ex.: LUA7" class="codigo"></label>' +
       '<button type="button" class="btn sec" data-act="entrarSala" style="width:auto;min-height:56px;padding:0 22px">Entrar</button></div>' +
@@ -447,6 +447,7 @@ var REGRAS = [
   ['Os papéis', '<b>Assassino:</b> toda noite escolhe uma vítima. De dia, finge ser inocente.<br><b>Médico:</b> toda noite protege alguém do ataque (pode se proteger, mas não duas noites seguidas).<br><b>Investigador:</b> toda noite descobre se alguém saiu de casa. Quem sai é assassino ou médico.<br><b>Vingador:</b> se for eliminado, leva alguém junto.<br><b>Inocente:</b> não age à noite; debate e vota.'],
   ['A noite', 'Todo mundo escolhe alguém em segredo, até quem não tem poder, para ninguém se entregar pelo tempo de tela. Depois vem o ataque.'],
   ['O dia', '1. A cidade descobre quem morreu e a carta da vítima é revelada.<br>2. Uma pista dá álibi a alguém que com certeza não é assassino.<br>3. Debate com tempo marcado: acuse, defenda, minta.<br>4. Cada um acusa alguém em segredo. O mais acusado vai a julgamento (empate: ninguém).<br>5. O acusado tem 20 segundos de defesa.<br>6. A cidade vota culpado ou inocente. Empate absolve. Condenado sai e sua carta é revelada.'],
+  ['Mesa de conversa (online)', 'No debate, peça a palavra e fale por 30 segundos (voz ou chat). Toque em alguém para <b>acusar com um motivo</b>: o acusado ganha a palavra em seguida para se defender. Apoie ou discorde das acusações, <b>diga qual é seu papel</b> (mentir vale, mas mudar de versão chama atenção), <b>conte o que investigou</b>, reaja (Mentira!, Prova!) e <b>cochiche</b> em segredo. Todos veem que houve cochicho, só não o que foi dito.'],
   ['Eventos', 'A partir da segunda noite, às vezes algo muda: <b>Apagão</b> (o médico não age), <b>Tempestade</b> (debate pela metade), <b>Dia de fúria</b> (empate condena) e <b>Carta anônima</b> (um de três nomes é assassino).'],
   ['Online', 'Um cria a sala e passa o código. Cada um joga no próprio celular. O chat da cidade fecha à noite; os assassinos têm um chat secreto; quem morre conversa no chat dos mortos. Se alguém cair, toque em "Voltar para a sala" no menu.']
 ];

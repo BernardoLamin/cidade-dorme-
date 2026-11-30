@@ -161,6 +161,50 @@ input.codigo{text-transform:uppercase;letter-spacing:4px}
 @keyframes clarao{from{opacity:.75}to{opacity:0}}
 @keyframes tremor{0%,100%{transform:none}15%{transform:translateX(-9px) rotate(-2deg)}30%{transform:translateX(8px) rotate(2deg)}45%{transform:translateX(-6px)}60%{transform:translateX(5px)}80%{transform:translateX(-2px)}}
 @media (prefers-reduced-motion:reduce){.chattoast{transition:none}.cena.apagao{animation:none;filter:brightness(.22) saturate(.5)}.carta,.barra i,#app,.voto .t i,.revela.mostra{transition:none}.pulsa,.tremor,.cena.alta,.relogio.tenso,.clarao{animation:none}.clarao{display:none}}
+
+.debtopo{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.relmini{padding:8px 12px;min-width:118px;background:#fff}.relmini .relogio{font-size:28px}
+#mesa{display:flex;flex-direction:column;gap:10px}
+.falando{display:flex;align-items:center;gap:12px;background:#fbeed6;color:#15131f;border:3px solid #0b0a17;border-radius:18px;box-shadow:0 4px 0 #0b0a17;padding:10px 12px}
+.falando.minha{background:#ffc22e;animation:brilha 1.4s infinite}
+@keyframes brilha{50%{box-shadow:0 4px 0 #0b0a17,0 0 0 6px rgba(255,194,46,.45)}}
+@media (prefers-reduced-motion:reduce){.falando.minha,.bolha{animation:none}}
+.falando.vazio{background:rgba(251,238,214,.85)}
+.falando small{display:block;font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:.5px;color:#5b5577}
+.falando b{display:block;font-size:20px}
+.falando .av.g{width:64px;height:64px}
+.cresce1{flex:1;min-width:0}
+.falaT{font-size:26px;font-weight:900;font-variant-numeric:tabular-nums}
+.barra.fina{height:8px;margin-top:6px}
+.filaw{font-size:14px;font-weight:700;margin:0}.filaw span{background:#221d45;color:#fbeed6;border-radius:999px;padding:2px 9px}
+.mini2{min-height:48px;font-size:16px}
+.mesa{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+@media (max-width:360px){.mesa{grid-template-columns:repeat(3,1fr)}}
+.pessoa{position:relative;display:flex;flex-direction:column;align-items:center;gap:3px;padding:8px 4px;border-radius:16px;border:3px solid #0b0a17;background:#fbeed6;color:#15131f;font:inherit;font-size:12px;font-weight:800;text-align:center;overflow-wrap:anywhere;min-height:44px}
+.pessoa b{font-size:13px}
+.pessoa.sel{background:#ffc22e;transform:translateY(-2px);box-shadow:0 4px 0 #0b0a17}
+.pessoa.fala{outline:4px solid #146b34;outline-offset:1px}
+.pessoa.fora{opacity:.5;text-decoration:line-through}
+.pessoa .tag{margin-top:0}
+.tag.diz{background:#7a55c7}.tag.acu{background:#b3141c}.tag.ok{background:#146b34}
+.bolha{position:absolute;top:-14px;left:50%;transform:translateX(-50%);white-space:nowrap;background:#d91c24;color:#fff;border:2px solid #0b0a17;border-radius:999px;padding:2px 8px;font-size:11px;font-weight:900;z-index:2;animation:pulsa 1s 2}
+.folha{background:#15132b;color:#fbeed6;border:3px solid #0b0a17;border-radius:18px;padding:12px;display:flex;flex-direction:column;gap:8px}
+.folha .rotulo{color:#c9c3ea;margin:4px 0 0}.folha .aviso{color:#c9c3ea;margin:0}
+.folhacab{display:flex;align-items:center;justify-content:space-between;gap:8px}.folhacab b{font-size:20px}
+.folhacab .btn{width:auto;padding:0 16px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{min-height:44px;border-radius:999px;border:3px solid #0b0a17;background:#221d45;color:#fbeed6;font:inherit;font-size:14px;font-weight:800;padding:0 14px}
+.chip[aria-pressed=true]{background:#ffc22e;color:#15131f}
+.chip.acu{background:#5a1220}.chip.acu[aria-pressed=true]{background:#d91c24;color:#fff}
+.chip.ok{background:#123d24}.chip.ok[aria-pressed=true]{background:#1f9a4c;color:#fff}
+.chip:disabled{opacity:.5}
+.acus{display:flex;align-items:center;gap:8px;background:#fbeed6;color:#15131f;border:3px solid #0b0a17;border-radius:16px;padding:8px}
+.acus .av{width:40px;height:40px}.acus b{display:block;font-size:14px}.acus small{font-size:13px;font-weight:700;color:#5b5577}
+.acus .chip{min-height:40px;padding:0 10px;font-size:13px}
+.cochbar{margin:0 12px;border:3px solid #0b0a17;border-radius:12px;background:#7a55c7;color:#fff;font:inherit;font-size:13px;font-weight:700;padding:6px 10px;text-align:left}
+.cochbar[hidden]{display:none}
+.msg.coch{background:#3a2470;border-style:dashed}.msg.coch b{color:#e5c8ff}
+.msg b i.ia{background:#1f9a4c}.msg b i.robo{background:#6b6b7a}
 </style>
 </head>
 <body class="noite">
