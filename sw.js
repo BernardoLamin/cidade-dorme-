@@ -2,11 +2,11 @@
    Código (html/js): rede primeiro, com resposta guardada se a rede demorar (> 2,5 s) ou cair.
    Imagens e ícones: guardados na primeira vez e servidos direto do celular.
    Vídeos (.mp4) e servidores externos: não passam por aqui. */
-var VERSAO = 'cd-v6';
+var VERSAO = 'cd-v7';
 var BASE = ['./', 'index.html', 'engine.js', 'app.js', 'online.js', 'ia.js', 'voz.js', 'vendor/peerjs.min.js', 'vendor/qrcode.js', 'manifest.json', 'icons/apple-touch-icon.png', 'icons/icon-192.png'];
 var IMAGENS = ['carta_verso', 'carta_inocente', 'carta_investigador', 'carta_medico', 'carta_vilao', 'carta_vingador', 'carta_anjo', 'carta_policial', 'carta_bobo', 'carta_fantasma',
   'noite', 'dia', 'festa', 'vitoria_cidadaos', 'vitoria_viloes', 'ataque_poster', 'tempestade_poster', 'nave_poster', 'lua_sangue_poster',
-  'avatar_1', 'avatar_1_medo', 'avatar_1_pavor', 'avatar_1_desconfiado', 'avatar_2', 'avatar_2_medo', 'avatar_2_desconfiado', 'avatar_3_medo', 'avatar_3_desconfiado', 'avatar_4_medo', 'avatar_4_desconfiado', 'avatar_5_desconfiado', 'avatar_6_medo', 'avatar_6_desconfiado', 'avatar_7_medo', 'avatar_7_desconfiado', 'avatar_8_medo', 'avatar_8_desconfiado', 'avatar_3', 'avatar_4', 'avatar_5', 'avatar_6', 'avatar_7', 'avatar_8'].map(function (n) { return 'assets/' + n + '.jpg'; })
+  'avatar_1', 'avatar_1_medo', 'avatar_1_pavor', 'avatar_1_desconfiado', 'avatar_2', 'avatar_2_medo', 'avatar_2_desconfiado', 'avatar_3_medo', 'avatar_3_desconfiado', 'avatar_4_medo', 'avatar_4_desconfiado', 'avatar_5_desconfiado', 'avatar_5_pavor', 'avatar_6_medo', 'avatar_6_desconfiado', 'avatar_7_medo', 'avatar_7_desconfiado', 'avatar_8_medo', 'avatar_8_desconfiado', 'avatar_3', 'avatar_4', 'avatar_5', 'avatar_6', 'avatar_7', 'avatar_8'].map(function (n) { return 'assets/' + n + '.jpg'; })
   .concat(['eliminado', 'protegido', 'saiu_de_casa', 'ficou_em_casa', 'tempo', 'voto'].map(function (n) { return 'assets/' + n + '.svg'; }));
 
 self.addEventListener('install', function (e) {
