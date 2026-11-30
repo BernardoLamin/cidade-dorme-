@@ -920,8 +920,8 @@ var AO_ENTRAR = {
     Voz.falar('acorda');
     depois(2400, function () { texto('sus', '...será que todos?'); });
     suspense(5000, function () {
-      if (S.rn.eliminado != null) { Som.susto(); vibrar(300); clarao(); sacudir(); document.getElementById('laudo').classList.add('tremor'); Voz.falar('vitima'); }
-      else { Som.sino(); Voz.falar(S.rn.revivido != null ? 'revive' : 'salvo'); }
+      if (S.rn.eliminado != null) { Som.susto(); vibrar(300); clarao(); sacudir(); document.getElementById('laudo').classList.add('tremor'); Voz.falar(['vitima', 'vitima2', 'vitima3'][Math.floor(Math.random() * 3)].split(',').concat(S.rn.preso != null ? ['preso'] : [])); }
+      else { Som.sino(); Voz.falar([S.rn.revivido != null ? 'revive' : (Math.random() < 0.5 ? 'salvo' : 'salvo2')].concat(S.rn.preso != null ? ['preso'] : [])); }
       if (S.rn.revivido != null) depois(900, function () { Som.vitoria(); });
       /* momento pessoal (online): quem morreu vê a própria morte; quem está vivo, que sobreviveu */
       if (online() && S.me != null && S.me >= 0 && S.g.jogadores[S.me]) {
@@ -937,8 +937,8 @@ var AO_ENTRAR = {
     suspense(2600, function () { Som.martelo(); Voz.falar('ev_' + S.g.evento); }); },
   vinganca: function () { coracao(600); Voz.falar('vinganca'); },
   noiteIntro: function () { if (S.g.evento === 'apagao') { Som.apagar(); vibrar([80, 120, 80]); } Voz.falar(['noite', 'noite' + Math.min(S.g.noite, NARRA_NOITE.length)].concat(S.g.evento === 'apagao' ? ['ev_apagao'] : [])); },
-  debate: function () { ligarRelogio(); if (S.g && S.g.duelo) { Som.rufar(1.4); vibrar([80, 60, 200]); sacudir(); } },
-  ultimas: function () { coracao(800); if (!online() || (S.ultimas && S.ultimas.texto == null)) ligarRelogio(); },
+  debate: function () { ligarRelogio(); if (S.g && S.g.duelo) { Voz.falar('duelo'); Som.rufar(1.4); vibrar([80, 60, 200]); sacudir(); } },
+  ultimas: function () { Voz.falar('ultimas'); coracao(800); if (!online() || (S.ultimas && S.ultimas.texto == null)) ligarRelogio(); },
   cena: function () { suspense(2600, function () { Som.sino(); vibrar(120); }); },
   defesa: ligarRelogio,
   resultadoVoto: function () {
@@ -956,7 +956,7 @@ var AO_ENTRAR = {
   },
   veredito: function () {
     var r = S.rj, ordem = [], i, t = 1200;
-    Voz.falar('decide');
+    Voz.falar(Math.random() < 0.5 ? 'decide' : 'decide2');
     for (i = 0; i < Math.max(r.sim, r.nao); i++) { if (i < r.sim) ordem.push('pSim'); if (i < r.nao) ordem.push('pNao'); }
     coracao(700);
     ordem.forEach(function (id) {
@@ -996,6 +996,8 @@ function render(mudou) {
     var h = app.querySelector('h1'); if (h) h.focus({ preventScroll: true });
     var v = app.querySelector('video'); if (v) tocarVideo(v, SEM_SOM[S.tela]);
     if (AO_ENTRAR[S.tela]) AO_ENTRAR[S.tela]();
+    /* começo das ações da noite: o narrador chama cada papel (sem dizer quem é) */
+    if (S.g && S.fase === 'noite' && S.tela !== 'noiteIntro' && S.chamou !== S.g.noite + ':' + S.g.dia) { S.chamou = S.g.noite + ':' + S.g.dia; Voz.falar(['chama_assassinos', 'chama_medico', 'chama_investigador', 'chama_outros', 'fecha']); }
     trilhaDaTela();
   }
 }

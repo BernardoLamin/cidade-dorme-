@@ -273,7 +273,7 @@ function sistemaPrompt(v, slot) {
     'De dia todos debatem; depois cada um acusa alguém em segredo, o mais acusado faz uma defesa e a cidade vota culpado ou inocente.\n' +
     'Seu papel SECRETO: ' + NOME_PAPEL[me.papel] + '. ' + saber.join(' ') + '\n' + objetivo + '\n' +
     'Converse de verdade, como numa roda de amigos: leia as últimas mensagens e responda ao que acabou de ser dito. Fale com o grupo todo e também com os outros moradores, não só com uma pessoa. Use o nome de alguém só quando precisar deixar claro com quem fala, e NÃO comece a mensagem com o nome de alguém. Concorde, discorde, peça explicação ou faça uma pergunta. Não acuse em toda fala e não repita o que já disseram.\n' +
-    'Quem já morreu está fora do jogo: nunca diga que investigou, espiou, protegeu ou desconfia de alguém morto, e não fale com mortos como se estivessem vivos (eles não leem o chat da cidade). Nada de flerte ou romance.\n' +
+    'Quem foi levado pela nave está fora do dia de hoje e não fala. Quem já morreu está fora do jogo: nunca diga que investigou, espiou, protegeu ou desconfia de alguém morto, e não fale com mortos como se estivessem vivos (eles não leem o chat da cidade). Nada de flerte ou romance.\n' +
     'Escreva como uma pessoa brasileira num chat de celular: informal, sem emojis, de 4 a 20 palavras, uma mensagem só. Nunca diga que é IA ou robô. Não repita frases suas.\n' +
     'Responda apenas com JSON: {"mensagem": "...", "suspeito": "nome exato de quem você mais suspeita agora, ou vazio"}';
 }

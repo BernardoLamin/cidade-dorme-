@@ -391,7 +391,8 @@ function podeEscrever(pid) {
   var j = G.g && G.g.jogadores[pid];
   var inv = !!(j && j.papel === 'investigador' && G.g && Motor.dupla(G.g));
   if (!j || G.tela === 'fim') return { cidade: true, assassinos: !!(j && j.papel === 'vilao'), mortos: !!(j && !j.vivo), investigacao: inv };
-  return { cidade: j.vivo && diaAberto(), assassinos: j.papel === 'vilao' && j.vivo, mortos: !j.vivo, investigacao: inv && j.vivo };
+  /* quem a nave levou fica fora do dia: não fala na cidade */
+  return { cidade: j.vivo && diaAberto() && G.g.abduzido !== pid, assassinos: j.papel === 'vilao' && j.vivo, mortos: !j.vivo, investigacao: inv && j.vivo };
 }
 function restante() {
   if (G.tela !== 'debate' && G.tela !== 'defesa' && G.tela !== 'ultimas') return G.total || 0;
@@ -1282,6 +1283,7 @@ function abrirChat(on) {
 function motivo(canal) {
   var eu = S.g && S.g.jogadores[S.me];
   if (canal === 'cidade' && eu && !eu.vivo) return 'Mortos não falam com os vivos. Use o chat dos mortos.';
+  if (canal === 'cidade' && S.g && S.g.abduzido === S.me) return 'A nave te levou por hoje. Amanhã você volta a falar.';
   if (canal === 'cidade') return 'A cidade dorme. O chat volta de manhã.';
   return 'Você não pode escrever aqui agora.';
 }
