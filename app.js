@@ -291,6 +291,14 @@ function momento(tipo) {
   d.addEventListener('click', fechar);
   setTimeout(fechar, X[3]);
 }
+/* pop-up quando os dois assassinos escolhem vítimas diferentes */
+function avisoBriga(n) {
+  var d = document.createElement('div'); d.className = 'momento m-briga'; d.setAttribute('role', 'alertdialog'); d.setAttribute('aria-label', 'Escolhas diferentes');
+  d.innerHTML = '<div><h2>Resolvam-se... ou se matem!</h2><p>Vocês escolheram vítimas diferentes. Combinem no chat dos assassinos e escolham de novo.' + (n >= 2 ? ' <b>Última chance:</b> se discordarem de novo, a sorte decide.' : '') + '</p><button type="button" class="btn">Entendi</button></div>';
+  d.querySelector('button').addEventListener('click', function () { d.remove(); });
+  Som.susto(); vibrar([120, 80, 120]); sacudir();
+  document.body.appendChild(d);
+}
 function clarao() { var d = document.createElement('div'); d.className = 'clarao'; app.appendChild(d); setTimeout(function () { d.remove(); }, 800); }
 function mostrar() { app.querySelectorAll('.revela').forEach(function (e) { e.classList.add('mostra'); }); }
 function texto(id, t) { var e = document.getElementById(id); if (e) e.textContent = t; }
@@ -498,7 +506,12 @@ var TELAS = {
       dica = 'Uma única vez na partida, você pode acompanhar alguém esta noite e ver se a pessoa sai de casa. De manhã, a cidade recebe o que você viu, sem saber quem você é. Se preferir, guarde para outra noite.';
     } else if (j.papel === 'vilao') {
       par = Motor.parceiro(g, j.id); titulo = 'Quem será a vítima desta noite?';
-      dica = g.acoes.ataque != null ? esc(par.nome) + ' já escolheu ' + esc(J(g.acoes.ataque).nome) + '. Confirme ou troque: vale a última escolha.' : (par && par.vivo ? (online() ? 'Seu parceiro é ' + esc(par.nome) + '. Se escolherem pessoas diferentes, vale a última escolha. Combinem no chat dos assassinos.' : 'Seu parceiro ' + esc(par.nome) + ' joga depois e pode confirmar ou trocar.') : 'Você age sozinho. Escolha bem.');
+      if (online() && par && par.vivo) {
+        dica = 'Vocês dois precisam escolher a <b>mesma pessoa</b>. Combinem no chat dos assassinos.';
+        var D = S.duplo && S.duplo.antes;
+        if (D) dica += '<span class="dupla"><span>Na última tentativa:</span>' + Object.keys(D).map(function (k) { return '<span class="dpick">' + av(D[k]) + '<b>' + (Number(k) === S.me ? 'Você' : esc(J(k).nome)) + '</b> → ' + esc(J(D[k]).nome) + '</span>'; }).join('') + '</span>';
+        if (g.acoes.ataque != null) dica += '<span class="dupla agora">' + av(g.acoes.ataque) + esc(par.nome) + ' agora escolheu <b>' + esc(J(g.acoes.ataque).nome) + '</b></span>';
+      } else dica = g.acoes.ataque != null ? esc(par.nome) + ' já escolheu ' + esc(J(g.acoes.ataque).nome) + '. Confirme ou troque: vale a última escolha.' : (par && par.vivo ? 'Seu parceiro ' + esc(par.nome) + ' joga depois e pode confirmar ou trocar.' : 'Você age sozinho. Escolha bem.');
       rotulo = 'Atacar';
     } else if (j.papel === 'medico') {
       titulo = 'Quem você protege?'; rotulo = 'Proteger';
@@ -899,7 +912,7 @@ var AO_ENTRAR = {
   },
   revelacao: function () { coracao(700); },
   investigacao: function () { var r = S.inv && S.inv.r; if (r === 'vulto' || r === 'saiu' || r === 'assassino') { Som.porta(); vibrar(120); } else if (r === 'quieto' || r === 'ficou' || r === 'naoassassino') Som.sino(); },
-  acao: function () { var j = online() ? S.g.jogadores[S.me] : atual(); if (j && j.papel === 'vilao' && j.vivo) { coracao(1100); vibrar([40, 60, 40]); } },
+  acao: function () { var j = online() ? S.g.jogadores[S.me] : atual(); if (online() && S.duplo && S.duplo.conflito && S.duplo.conflito !== S.conflitoVisto) { S.conflitoVisto = S.duplo.conflito; avisoBriga(S.duplo.conflito); } if (j && j.papel === 'vilao' && j.vivo) { coracao(1100); vibrar([40, 60, 40]); } },
   pista: function () { suspense(3000, function () { Som.sino(); Voz.falar(['pista', 'pista' + ((S.g.dia - 1) % NARRA_PISTA.length + 1)]); }); },
   evento: function () { if (S.g.evento === 'tempestade') depois(400, function () { Som.trovao(); vibrar([60, 80, 200]); }); if (S.g.evento === 'nave') depois(600, function () { Som.tom(180, 2.5, 'sine', 0.15, 0, 900); });
     suspense(2600, function () { Som.martelo(); Voz.falar('ev_' + S.g.evento); }); },
