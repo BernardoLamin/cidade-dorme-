@@ -240,6 +240,8 @@ function avE(id, cls, expr) {
   return usar ? '<img class="av ' + (cls || '') + '" src="' + A + 'avatar_' + n + '_' + usar + '.jpg" alt="">' : av(id, cls);
 }
 function J(id) { return S.g.jogadores[id]; }
+/* texto do botão depois de uma morte: últimas palavras, revelar a carta ou só seguir */
+function textoAposMorte(senao) { return S.ultimasOn !== false ? 'Ouvir as últimas palavras' : S.revelar !== false ? 'Descobrir quem era' : senao; }
 function rostoDe(id) { return (S.avs && S.avs[id]) || (id % 8) + 1; }
 /* duelo final: rótulo, título e aviso das telas do dia */
 function rotDia(qual) { return S.g && S.g.duelo ? '<span class="duelorot">Duelo final</span> · ' + qual : 'Dia ' + S.g.dia + ' · ' + qual; }
@@ -560,7 +562,7 @@ var TELAS = {
     return ['dia', video('amanhecer.mp4', 'dia.jpg') + '<div class="corpo centro"><p class="rotulo">Dia ' + S.g.dia + '</p><h1 tabindex="-1">A cidade acorda</h1>' +
       '<p class="pulsa" id="sus" style="color:var(--fg);font-size:19px">Todos abrem os olhos...</p>' + card +
       '<p class="revela">Restam ' + n + ' jogadores.</p><div class="cresce"></div>' +
-      '<button type="button" class="btn revela" data-act="aposAmanhecer">' + (r.eliminado != null && (online() ? S.revelar !== false : S.revelar) ? 'Descobrir quem era' : 'Continuar') + '</button></div>'];
+      '<button type="button" class="btn revela" data-act="aposAmanhecer">' + (r.eliminado != null ? textoAposMorte('Continuar') : 'Continuar') + '</button></div>'];
   },
   revelacao: function () {
     var j = J(S.rev.id), p = PAPEIS[j.papel], voto = S.rev.origem === 'voto', era, linha;
@@ -672,7 +674,7 @@ var TELAS = {
       '<div id="reu">' + avE(reu.id, 'g', 'medo') + '</div>' +
       '<div class="placar"><div style="--cor:#b3141c"><b id="pSim">0</b>Culpado</div><div style="--cor:#146b34"><b id="pNao">0</b>Inocente</div></div>' +
       '<p class="revela" style="color:var(--fg);font-size:18px">' + (r.culpado ? esc(reu.nome) + ' vai sair da cidade.' : esc(reu.nome) + ' fica. Mas a dúvida também.') + '</p><div class="cresce"></div>' +
-      (r.culpado ? btn('aposVeredito', 'Descobrir quem era', 'revela') : btn('aposVeredito', 'Anoitecer', 'revela')) + '</div>'];
+      btn('aposVeredito', r.culpado ? textoAposMorte('Anoitecer') : 'Anoitecer', 'revela') + '</div>'];
   },
   fim: function () {
     var c = S.g.vencedor === 'cidadaos', bobo = S.g.vencedor === 'bobo';
