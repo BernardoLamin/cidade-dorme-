@@ -192,32 +192,39 @@ function vibrar(ms) { try { if (navigator.vibrate) navigator.vibrate(ms); } catc
    Só narra um aparelho por sala: o modo local, a TV, ou o anfitrião quando não há TV. */
 var NARRA_URL = 'https://br-gentle-cell-bcimgw5n-narra.compute.c-16.us-east-1.aws.neon.tech/?a=';
 var Voz = (function () {
-  var el = null, fila = [], liberado = false;
+  /* toca pelo mesmo AudioContext da trilha: no iPhone o elemento <audio> falha com o servidor da narração */
+  var fila = [], atual = null, seq = 0, cache = {};
   function pode() {
     if (!Som.ligado || lerLS('narra', '1') !== '1') return false;
     if (S.modo === 'local' || S.modo === 'tv') return true;
     return S.modo === 'host' && !(window.CD && CD.temTV && CD.temTV());
   }
-  function proxima() {
-    if (!fila.length || !el) return;
-    el.src = NARRA_URL + fila.shift();
-    var p = el.play(); if (p && p.catch) p.catch(function () { fila = []; });
+  function carregar(id) {
+    if (!cache[id]) cache[id] = fetch((CD.narraUrl || NARRA_URL) + id).then(function (r) { if (!r.ok) throw new Error('sem fala'); return r.arrayBuffer(); }).then(function (ab) {
+      return new Promise(function (ok, erro) { Som.ctx.decodeAudioData(ab, ok, erro); });
+    });
+    cache[id].catch(function () { delete cache[id]; });
+    return cache[id];
+  }
+  function proxima(minha) {
+    if (minha !== seq || !fila.length || !Som.ctx) return;
+    var id = fila.shift();
+    carregar(id).then(function (buf) {
+      if (minha !== seq || !Som.ligado) return;
+      var src = Som.ctx.createBufferSource(), g = Som.ctx.createGain();
+      g.gain.value = 1; src.buffer = buf; src.connect(g); g.connect(Som.ctx.destination);
+      src.onended = function () { if (atual === src) atual = null; proxima(minha); };
+      atual = src; src.start();
+    }, function () { proxima(minha); });
   }
   return {
-    ligar: function () {
-      if (liberado) return;
-      try {
-        if (!el) { el = new Audio(); el.preload = 'auto'; el.onended = proxima; el.onerror = proxima; }
-        el.src = 'data:audio/wav;base64,UklGRmQGAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YUAGAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA';
-        /* no iPhone o áudio só fica liberado depois de tocar uma vez dentro de um toque */
-        var p = el.play(); if (p && p.then) p.then(function () { liberado = true; }, function () {}); else liberado = true;
-      } catch (e) {}
-    },
+    ligar: function () { Som.init(); },
     falar: function (ids) {
-      if (!el || !pode()) return;
-      fila = [].concat(ids); try { el.pause(); } catch (e) {} proxima();
+      if (!pode()) return;
+      Som.init(); if (!Som.ctx) return;
+      this.calar(); fila = [].concat(ids); proxima(seq);
     },
-    calar: function () { fila = []; if (el) try { el.pause(); } catch (e) {} }
+    calar: function () { seq++; fila = []; if (atual) { try { atual.stop(); } catch (e) {} atual = null; } }
   };
 })();
 function somRevelacao() { if (J(S.rev.id).papel === 'vilao') Som.vitoria(); else { Som.susto(); vibrar(300); } }
@@ -959,7 +966,7 @@ function render(mudou) {
   }
 }
 var CD = window.CD = {
-  S: S, render: render, TELAS: TELAS, ACOES: ACOES, AO_ENTRAR: AO_ENTRAR, SEM_SOM: SEM_SOM, Som: Som,
+  S: S, Voz: Voz, render: render, TELAS: TELAS, ACOES: ACOES, AO_ENTRAR: AO_ENTRAR, SEM_SOM: SEM_SOM, Som: Som,
   PAPEIS: PAPEIS, EVENTOS: EVENTOS, NARRA_NOITE: NARRA_NOITE, NARRA_PISTA: NARRA_PISTA,
   u: { esc: esc, av: av, cena: cena, video: video, btn: btn, J: J, depois: depois, coracao: coracao, pararCoracao: pararCoracao,
     mostrar: mostrar, texto: texto, avE: avE, regrasPartidaHtml: regrasPartidaHtml, salvarRegras: salvarRegras, REGRAS_PARTIDA: REGRAS_PARTIDA, rotDia: rotDia, avisoDuelo: avisoDuelo, venceu: venceu, festaCena: festaCena, vibrar: vibrar, somRevelacao: somRevelacao, eraTexto: eraTexto, lerLS: lerLS, gravarLS: gravarLS, online: online, um: um, limpar: limpar }
