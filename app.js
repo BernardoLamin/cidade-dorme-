@@ -253,7 +253,7 @@ var TELAS = {
       '<div class="linha" style="align-items:flex-end"><label class="campo" style="flex:1"><span class="rotulo">Código da sala</span><input type="text" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" data-campo="codigo" value="' + esc(S.codigo) + '" placeholder="Ex.: LUA7" class="codigo"></label>' +
       '<button type="button" class="btn sec" data-act="entrarSala" style="width:auto;min-height:56px;padding:0 22px">Entrar</button></div>' +
       '<div class="ou"><span>sem internet ou sem amigos</span></div>' +
-      btn('solo', 'Jogar sozinho contra a IA', 'sec') + btn('jogarLocal', 'Um celular só, passando de mão em mão', 'sec') + '</div>'];
+      btn('solo', 'Jogar sozinho contra a IA', 'sec') + btn('jogarLocal', 'Um celular só, passando de mão em mão', 'sec') + btn('entrarTV', 'Usar esta tela como TV (telão)', 'sec') + '</div>'];
   },
   inicio: function () {
     var campos = '';
@@ -353,7 +353,7 @@ var TELAS = {
     var pend = S.virada && vingancaPendente();
     var info = S.virada
       ? '<h2 style="color:' + p.cor + ';font-size:34px">' + esc(j.nome) + ' ' + era + '</h2><p style="color:var(--fg);font-size:18px">' + linha + '</p><div class="cresce"></div>' + btn('aposRev', pend ? (online() ? 'A vez de ' + esc(j.nome) : 'Entregar o celular a ' + esc(j.nome)) : (S.g.vencedor ? 'Ver o resultado' : (voto ? 'Anoitecer' : 'Continuar')))
-      : '<h2 class="pulsa">' + (S.modo === 'cliente' ? esc(S.hostNome) + ' vai revelar a carta' : 'Toque na carta para revelar') + '</h2>';
+      : '<h2 class="pulsa">' + (S.modo === 'cliente' || S.modo === 'tv' ? esc(S.hostNome) + ' vai revelar a carta' : 'Toque na carta para revelar') + '</h2>';
     return ['noite', '<div class="corpo centro" style="padding-top:34px"><p class="rotulo">' + 'Dia ' + S.g.dia + (S.rev.vinganca ? ' · a vingança' : (voto ? ' · sentença cumprida' : ' · a vítima')) + '</p><h1 tabindex="-1">Quem era ' + esc(j.nome) + '?</h1>' +
       '<button type="button" class="carta-btn" data-act="virarRev" aria-label="Revelar a carta"' + (S.virada ? ' disabled' : '') + '><div class="carta' + (S.virada ? ' virada' : '') + '">' +
       '<img src="' + A + 'carta_verso.jpg" alt="" decoding="sync"><img class="frente" src="' + A + p.carta + '" alt="" decoding="sync"></div></button>' + info + '</div>'];
@@ -449,6 +449,7 @@ var REGRAS = [
   ['A noite', 'Todo mundo escolhe alguém em segredo, até quem não tem poder, para ninguém se entregar pelo tempo de tela. Depois vem o ataque.'],
   ['O dia', '1. A cidade descobre quem morreu e a carta da vítima é revelada.<br>2. Uma pista dá álibi a alguém que com certeza não é assassino.<br>3. Debate com tempo marcado: acuse, defenda, minta.<br>4. Cada um acusa alguém em segredo. O mais acusado vai a julgamento (empate: ninguém).<br>5. O acusado tem 20 segundos de defesa.<br>6. A cidade vota culpado ou inocente. Empate absolve. Condenado sai e sua carta é revelada.'],
   ['Mesa de conversa (online)', 'No debate, peça a palavra e fale por 30 segundos (voz ou chat). Toque em alguém para <b>acusar com um motivo</b>: o acusado ganha a palavra em seguida para se defender. Apoie ou discorde das acusações, <b>diga qual é seu papel</b> (mentir vale, mas mudar de versão chama atenção), <b>conte o que investigou</b>, reaja (Mentira!, Prova!) e <b>cochiche</b> em segredo. Todos veem que houve cochicho, só não o que foi dito.'],
+  ['Modo TV', 'Quer jogar na sala? Crie a sala no celular. Na TV (ou num notebook ligado nela), abra o jogo, digite o código e toque em <b>Usar esta tela como TV</b>. A TV mostra a noite, as mortes, as cartas reveladas, o debate e os votos; cada celular fica só com o que é secreto: sua carta, sua ação e seu voto.'],
   ['Eventos', 'A partir da segunda noite, às vezes algo muda: <b>Apagão</b> (o médico não age), <b>Tempestade</b> (debate pela metade), <b>Dia de fúria</b> (empate condena) e <b>Carta anônima</b> (um de três nomes é assassino).'],
   ['Online', 'Um cria a sala e passa o código. Cada um joga no próprio celular. O chat da cidade fecha à noite; os assassinos têm um chat secreto; quem morre conversa no chat dos mortos. Se alguém cair, toque em "Voltar para a sala" no menu.']
 ];

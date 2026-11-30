@@ -85,7 +85,7 @@ function nomeUnico(n) {
   while (G.slots.some(function (s) { return s.nome.toLowerCase() === n.toLowerCase(); })) n = base.slice(0, 10) + ' ' + (k++);
   return n;
 }
-var batida = null, conns = {};
+var batida = null, conns = {}, TVS = {};
 function encerrarRede() {
   if (CD.Mic) CD.Mic.desligar();
   Canal.fechar(); clearInterval(batida); batida = null; conns = {};
@@ -147,7 +147,7 @@ function retomarHost() {
 
 /* ---------- anfitrião ---------- */
 function abrirComoHost(codigo, ultimo) {
-  conns = {};
+  conns = {}; TVS = {};
   Canal.abrir(codigo, 'host', ultimo, function (de, d) {
     if (!/^c[a-z0-9]+$/.test(de)) return;
     var conn = conns[de] || (conns[de] = fakeConn(de));
@@ -160,6 +160,7 @@ function abrirComoHost(codigo, ultimo) {
     if (!G) return;
     var agora = Date.now();
     G.slots.slice().forEach(function (s) { if (s.conn && s.online && agora - s.conn.visto > 30000) hostCaiu(s.conn); });
+    Object.keys(TVS).forEach(function (k) { if (agora - TVS[k].visto > 30000) delete TVS[k]; });
     if (G.tela === 'debate' || G.tela === 'defesa') salvarSessao();
   }, 5000);
 }
@@ -179,6 +180,24 @@ function criarSala(tent) {
 
 /* ---------- jogador ---------- */
 var pulso = null;
+function entrarTV() {
+  var codigo = String(S.codigo || '').trim().toUpperCase();
+  if (!/^[A-Z0-9]{4}$/.test(codigo)) { S.erro = 'Digite o código da sala (4 letras ou números) para ligar a TV.'; CD.render(true); return; }
+  S.codigo = codigo; S.tela = 'conectando'; S.conectandoMsg = 'Ligando a TV na sala ' + codigo + '...'; CD.render(true);
+  post({ acao: 'sala', sala: codigo }).then(function (r) {
+    if (!r.existe) { falha('Sala ' + codigo + ' não encontrada. Crie a sala no celular e digite o código aqui.'); return; }
+    S.modo = 'tv'; S.souHost = false; S.rede = true; S.chat = []; S.erro = ''; S.chave = ''; S.semHost = false; S.me = -1;
+    Canal.abrir(codigo, novoId(), 0, function (de, d) { if (de === 'host') clienteMsg(d); }, function (ok, idade) {
+      var semHost = !ok || (idade != null && idade > 25);
+      if (semHost !== !!S.semHost) { S.semHost = semHost; avisoConexao(); }
+    });
+    var sinal = function () { Canal.enviar('host', { t: 'tv' }); };
+    Rede.conn = null; sinal();
+    clearInterval(batida); batida = setInterval(sinal, 8000);
+    acordar(); try { CD.Som.init(); } catch (e) {}
+    setTimeout(function () { if (S.modo === 'tv' && S.tela === 'conectando') falha('A sala ' + codigo + ' não respondeu. Confira se o anfitrião está com o jogo aberto.'); }, 25000);
+  }, function () { falha('Não foi possível falar com o servidor de salas. Verifique a internet.'); });
+}
 function entrarSala() {
   if (!exigirNome()) return;
   var codigo = String(S.codigo || '').trim().toUpperCase();
@@ -205,7 +224,7 @@ function entrarSala() {
 /* faixa no topo quando a conexão cai: a partida não acaba, só espera */
 function avisoConexao() {
   var el = document.getElementById('avisoRede');
-  var txt = S.modo === 'cliente' && S.semHost ? 'Sem sinal do anfitrião. A partida continua quando ele voltar.'
+  var txt = (S.modo === 'cliente' || S.modo === 'tv') && S.semHost ? 'Sem sinal do anfitrião. A partida continua quando ele voltar.'
     : S.modo === 'host' && S.hostSemRede ? 'Sem internet. Os outros jogadores estão esperando você voltar.' : '';
   if (!el) { el = document.createElement('div'); el.id = 'avisoRede'; el.setAttribute('role', 'status'); document.body.appendChild(el); }
   el.textContent = txt; el.hidden = !txt;
@@ -251,6 +270,7 @@ function distribuirRostos() {
 function slotDaConn(conn) { for (var i = 0; i < G.slots.length; i++) if (G.slots[i].conn === conn) return i; return -1; }
 function hostMsg(conn, d) {
   if (!G || !d || typeof d !== 'object') return;
+  if (d.t === 'tv') { tvEntrar(conn); return; }
   if (d.t === 'entrar') { hostEntrar(conn, d); return; }
   var pid = slotDaConn(conn); if (pid < 0) return;
   if (d.t === 'acao') hostAcao(pid, String(d.act || ''), d.v, d.sel);
@@ -323,6 +343,8 @@ function transmitir() {
     if (s.local) aplicarView(v);
     else if (s.conn && s.online) { try { s.conn.send({ t: 'view', v: v }); } catch (e) {} }
   }
+  var tvs = Object.keys(TVS);
+  if (tvs.length) { var vt = viewTV(); tvs.forEach(function (k) { try { TVS[k].send({ t: 'view', v: vt }); } catch (e) {} }); }
   if (CD.IA) CD.IA.tick(api);
 }
 
@@ -338,12 +360,12 @@ function pendentes() {
 function sanitizar(pid) {
   var g = JSON.parse(JSON.stringify(G.g)), me = g.jogadores[pid], fim = G.tela === 'fim';
   g.jogadores.forEach(function (j) {
-    var conhecido = fim || j.id === pid || G.revelados[j.id] || (G.tela === 'revelacao' && G.rev && G.rev.id === j.id) || (me.papel === 'vilao' && j.papel === 'vilao');
+    var conhecido = fim || j.id === pid || G.revelados[j.id] || (G.tela === 'revelacao' && G.rev && G.rev.id === j.id) || (me && me.papel === 'vilao' && j.papel === 'vilao');
     if (!conhecido) j.papel = 'oculto';
   });
-  g.acoes = me.papel === 'vilao' && g.acoes ? { ataque: g.acoes.ataque, protegido: null, investigado: null } : { ataque: null, protegido: null, investigado: null };
+  g.acoes = me && me.papel === 'vilao' && g.acoes ? { ataque: g.acoes.ataque, protegido: null, investigado: null } : { ataque: null, protegido: null, investigado: null };
   if (g.votos) Object.keys(g.votos).forEach(function (k) { g.votos[k] = g.votos[k] == null ? null : -1; });
-  if (me.papel !== 'medico') g.ultimaProtecao = null;
+  if (!me || me.papel !== 'medico') g.ultimaProtecao = null;
   if (!fim) g.hist = [];
   return g;
 }
@@ -532,6 +554,35 @@ function hostAcao(pid, act, v, sel) {
 }
 
 
+/* ================= modo TV (telão) =================
+   A TV entra com o código, não joga e só recebe o que todos podem ver. */
+function tvEntrar(conn) {
+  if (TVS[conn.peer]) return;
+  TVS[conn.peer] = conn;
+  try { conn.send({ t: 'chatfull', lista: G.chat.filter(function (m) { return m.canal === 'cidade' && !m.priv; }).slice(-60) }); } catch (e) {}
+  if (G.fase === 'lobby') chatSistema('cidade', 'Uma TV entrou na sala.');
+  transmitir();
+}
+var FASE_TV = { cartas: 1, noite: 1, voto: 1, juri: 1 };
+function viewTV() {
+  var v = viewFor(-1);
+  v.tv = true; v.chatPode = {}; v.inv = null; v.vozes = []; v.chatCanais = ['cidade'];
+  v.prontos = G.g ? pendentesTotal() : null;
+  if (FASE_TV[G.fase] || G.tela === 'vinganca') {
+    v.tela = 'tvFase'; v.aguardeMsg = G.tela === 'vinganca' ? 'vinganca' : G.fase;
+    v.chave = ['tvFase', v.aguardeMsg, G.g ? G.g.noite : 0, G.g ? G.g.dia : 0].join('|');
+  }
+  return v;
+}
+function pendentesTotal() {
+  var g = G.g, total = 0;
+  if (G.fase === 'cartas') total = G.slots.length;
+  else if (G.fase === 'noite' || G.fase === 'voto') total = Motor.vivos(g).length;
+  else if (G.fase === 'juri') total = Motor.vivos(g).length - 1;
+  else total = 1;
+  return { total: total, faltam: pendentes().length };
+}
+
 /* ================= mesa de conversa (debate realista) =================
    Pedir a palavra (fila de 30 s), acusar com motivo (o acusado ganha direito de resposta), apoiar ou discordar,
    dizer qual é seu papel (pode mentir), contar o que investigou, reagir e cochichar. Tudo passa pelo anfitrião. */
@@ -636,6 +687,7 @@ function chatEnviar(pid, canal, texto, sistema, origem) {
   if (m.bot) m.origem = origem === 'ia' ? 'ia' : 'robo';
   G.chat.push(m); if (G.chat.length > 300) G.chat.shift();
   G.slots.forEach(function (sl, i) { if (!sl.bot && canaisVisiveis(i).indexOf(canal) >= 0) enviarPara(i, { t: 'msg', m: m }); });
+  if (canal === 'cidade') Object.keys(TVS).forEach(function (k) { try { TVS[k].send({ t: 'msg', m: m }); } catch (e) {} });
   if (CD.IA) CD.IA.aoChat(m, api);
 }
 function chatSistema(canal, texto) { chatEnviar(-1, canal, texto, true); }
@@ -665,7 +717,8 @@ function aplicarView(v) {
   S.fase = v.fase; S.fila = v.tela === 'resultadoVoto' && v.fila ? v.fila : [v.me]; S.idx = 0;
   S.chatCanais = v.chatCanais; S.chatPode = v.chatPode; S.chave = v.chave; S.mesa = v.mesa; S.mesaOn = v.mesaOn; S.digitando = v.digitando || [];
   if (v.tela !== 'debate') S.mesaAlvo = null;
-  if (CD.Mic) CD.Mic.sincronizar(v);
+  if (CD.Mic && !v.tv) CD.Mic.sincronizar(v);
+  S.tvProntos = v.prontos || null;
   var eu = S.g && S.g.jogadores[v.me];
   if (mudou) {
     S.tela = v.tela; S.sel = undefined; S.virada = v.tela === 'revelacao' ? !!v.virada : false; S.renderPendente = false;
@@ -673,6 +726,8 @@ function aplicarView(v) {
     CD.render(true);
   } else if (vira) {
     S.virada = true; S.animar = true; u.somRevelacao(); CD.render(false);
+  } else if (v.tela === 'tvFase') {
+    var tc = document.getElementById('tvCont'); if (tc) tc.innerHTML = contTV();
   } else if (v.tela === 'debate' && S.mesa) {
     if (document.getElementById('mesa')) atualizarMesa(); else CD.render(false);
   } else if (ATUALIZA[v.tela]) {
@@ -831,7 +886,7 @@ T.debate = function () {
 };
 var reacVista = 0, falaVista = -1, acusVista = 0;
 function sinaisMesa() {
-  var M = S.mesa; if (!M) return;
+  var M = S.mesa; if (!M || S.modo === 'tv') return;
   M.reac.forEach(function (r) {
     if (r.id <= reacVista) return; reacVista = r.id;
     if (r.de !== S.me) { mostrarAviso('<b>' + esc(pessoaNome(r.de)) + ':</b> ' + REAC[r.tipo] + (r.alvo >= 0 ? ' → ' + (r.alvo === S.me ? 'você' : esc(pessoaNome(r.alvo))) : '')); CD.Som.tom(r.tipo === 'mentira' ? 220 : 660, 0.12, 'square', 0.06); }
@@ -845,7 +900,7 @@ function sinaisMesa() {
 }
 function atualizarMesa() {
   var el = document.getElementById('mesa'); if (!el || !S.mesa) return;
-  el.innerHTML = mesaHtml();
+  el.innerHTML = S.modo === 'tv' ? mesaTV() : mesaHtml();
 }
 /* contagem da fala no próprio celular, sem esperar o anfitrião */
 setInterval(function () {
@@ -860,10 +915,84 @@ var MESA_UI = {
   mCochichar: function (v) { S.cochPara = Number(v); S.chatCanal = 'cidade'; S.mesaAlvo = null; atualizarMesa(); abrirChat(true); }
 };
 
+/* ================= telas da TV ================= */
+function feedTV() {
+  var el = document.getElementById('tvChat'); if (!el) return;
+  var lista = (S.chat || []).filter(function (m) { return m.canal === 'cidade' && !m.priv; }).slice(-9);
+  el.innerHTML = (lista.length ? lista.map(function (m) {
+    if (m.sis) return '<p class="tvmsg sis">' + esc(m.texto) + '</p>';
+    return '<div class="tvmsg">' + av(m.de) + '<div><b>' + esc(m.nome) + (m.bot ? ' <i class="' + (m.origem === 'ia' ? 'ia' : 'robo') + '">' + (m.origem === 'ia' ? 'IA' : 'robô') + '</i>' : '') + '</b><span>' + esc(m.texto) + '</span></div></div>';
+  }).join('') : '<p class="tvmsg sis">Ninguém falou ainda.</p>') +
+    ((S.digitando || []).length ? '<p class="tvmsg sis digita">' + S.digitando.map(function (i) { return esc(nomeDe(i)); }).join(' e ') + ' digitando<i>.</i><i>.</i><i>.</i></p>' : '');
+  el.scrollTop = el.scrollHeight;
+}
+function mesaTV() {
+  var M = S.mesa, g = S.g, h = '';
+  if (M.fala) h += '<div class="falando tvfala">' + av(M.fala.pid, 'g') + '<div class="cresce1"><small>Com a palavra</small><b>' + esc(pessoaNome(M.fala.pid)) + '</b>' +
+    ((S.digitando || []).indexOf(M.fala.pid) >= 0 ? '<span class="digita">digitando<i>.</i><i>.</i><i>.</i></span>' : '') +
+    '<div class="barra fina"><i id="falaBarra" style="width:' + Math.round(M.fala.resta / FALA_S * 100) + '%"></i></div></div><span class="falaT" id="falaT" data-r="' + M.fala.resta + '">' + M.fala.resta + 's</span></div>';
+  else h += '<div class="falando vazio tvfala"><div><small>Ninguém com a palavra</small><b>Peçam a palavra no celular</b></div></div>';
+  if (M.fila.length) h += '<p class="filaw">Na fila: ' + M.fila.map(function (i) { return '<span>' + esc(pessoaNome(i)) + '</span>'; }).join(' → ') + '</p>';
+  var nAc = {}; M.acus.forEach(function (a) { nAc[a.alvo] = (nAc[a.alvo] || 0) + 1; });
+  var reacDe = {}; M.reac.forEach(function (r) { reacDe[r.de] = r; });
+  h += '<div class="mesa tvmesa">' + g.jogadores.map(function (j) {
+    var tags = '';
+    if (M.diz[j.id]) tags += '<small class="tag diz">diz: ' + PAPEL_DIZ[M.diz[j.id]] + '</small>';
+    if (j.vivo && g.alibis.indexOf(j.id) >= 0) tags += '<small class="tag">álibi</small>';
+    if (nAc[j.id]) tags += '<small class="tag acu">acusado ×' + nAc[j.id] + '</small>';
+    M.inv.forEach(function (x) { if (x.alvo === j.id) tags += '<small class="tag ' + (x.saiu ? 'acu' : 'ok') + '">' + esc(pessoaNome(x.de)) + ': ' + (x.saiu ? 'saiu' : 'ficou') + '</small>'; });
+    var r = reacDe[j.id], bolha = r ? '<span class="bolha">' + REAC[r.tipo] + (r.alvo >= 0 ? ' → ' + esc(pessoaNome(r.alvo)) : '') + '</span>' : '';
+    return '<div class="pessoa' + (j.vivo ? '' : ' fora') + (M.fala && M.fala.pid === j.id ? ' fala' : '') + '">' + bolha + av(j.id, j.vivo ? '' : 'fora') + '<b>' + esc(j.nome) + '</b>' + tags + '</div>';
+  }).join('') + '</div>';
+  if (M.acus.length) h += '<div class="tvacus">' + M.acus.slice().reverse().slice(0, 4).map(function (x) {
+    return '<div class="acus">' + av(x.de) + '<div class="cresce1"><b>' + esc(pessoaNome(x.de)) + ' acusa ' + esc(pessoaNome(x.alvo)) + '</b><small>"' + MOTIVOS[x.m] + '"</small></div><span class="placa acu">Apoio ' + x.apoio.length + '</span><span class="placa ok">Discordo ' + x.contra.length + '</span></div>';
+  }).join('') + '</div>';
+  return h;
+}
+function tvDebate() {
+  var mesa = S.mesa ? '<div id="mesa">' + mesaTV() + '</div>' : '<div class="fichas">' + S.g.jogadores.map(function (j) { return '<div class="ficha' + (j.vivo ? '' : ' fora') + '">' + av(j.id, j.vivo ? '' : 'fora') + esc(j.nome) + '</div>'; }).join('') + '</div>';
+  return ['dia', '<div class="corpo tvlarga"><div class="tvgrade"><div class="tvcol"><div class="debtopo"><div><p class="rotulo">Dia ' + S.g.dia + ' · debate</p><h1 tabindex="-1" id="chamada">Quem parece suspeito?</h1></div>' +
+    '<div class="cartao relmini"><span class="relogio" id="relogio" role="timer"></span><div class="barra"><i id="barra"></i></div></div></div>' + mesa + '</div>' +
+    '<div class="tvcol tvlado"><p class="rotulo">Conversa da cidade</p><div id="tvChat" class="tvchat" aria-live="polite"></div></div></div></div>'];
+}
+function tvLobby() {
+  var link = location.origin + location.pathname;
+  var lista = S.lobby.map(function (p, i) { return fichaJog(i, p.bot ? tag('agente', '#3d4a73') : ''); }).join('');
+  return ['noite', cena('noite.jpg') + '<div class="corpo centro"><p class="rotulo">Entre pelo celular</p><h1 tabindex="-1" class="titulo">Sala ' + esc(S.codigo) + '</h1>' +
+    '<p class="tvlink">Abra <b>' + esc(link.replace(/^https?:\/\//, '')) + '</b>, toque em <b>Entrar</b> e digite <b>' + esc(S.codigo) + '</b></p>' +
+    '<div class="fichas">' + lista + '</div><p>' + S.lobby.length + ' de 8 jogadores · ' + esc(S.hostNome) + ' começa a partida pelo celular.</p></div>'];
+}
+function contTV() {
+  var p = S.tvProntos || { total: 0, faltam: 0 }, feitos = Math.max(0, p.total - p.faltam);
+  return '<div class="tvcont"><b>' + feitos + '</b> de ' + p.total + ' prontos</div><div class="barra tvbarra"><i style="width:' + (p.total ? Math.round(feitos / p.total * 100) : 0) + '%"></i></div>';
+}
+function tvFase() {
+  var m = S.aguardeMsg, g = S.g;
+  var cont = m === 'vinganca' ? '' : '<div id="tvCont" class="tvcontw">' + contTV() + '</div>';
+  var X = {
+    cartas: ['noite', 'noite.jpg', 'Cartas', 'Olhem seus celulares', 'Cada um descobre seu papel em segredo. Ninguém mostra a carta!'],
+    noite: ['noite', 'noite.jpg', 'Noite ' + (g ? g.noite : ''), 'A cidade dorme...', 'Fechem os olhos. Quem age à noite está escolhendo pelo celular.'],
+    voto: ['dia', 'dia.jpg', 'Dia ' + (g ? g.dia : '') + ' · acusação secreta', 'Quem vai a julgamento?', 'Cada um acusa alguém em segredo pelo celular.'],
+    juri: ['dia', 'dia.jpg', 'Julgamento', S.rv && S.rv.acusado != null ? esc(nomeDe(S.rv.acusado)) + ' no banco dos réus' : 'Julgamento', 'Culpado ou inocente? Votem pelo celular. O voto é secreto.'],
+    vinganca: ['noite', 'noite.jpg', 'A vingança', S.rev ? esc(nomeDe(S.rev.id)) + ' não vai sozinho' : 'A vingança', 'O vingador está escolhendo quem leva junto...']
+  }[m] || ['noite', 'noite.jpg', '', 'Aguarde', ''];
+  var foto = m === 'juri' && S.rv && S.rv.acusado != null ? av(S.rv.acusado, 'g') : m === 'vinganca' && S.rev ? av(S.rev.id, 'g') : '';
+  return [X[0], cena(X[1]) + '<div class="corpo centro"><p class="rotulo">' + X[2] + '</p><h1 tabindex="-1">' + X[3] + '</h1>' + foto + '<p>' + X[4] + '</p>' + cont + '</div>'];
+}
+T.tvFase = tvFase;
+var debateMesa = T.debate;
+T.debate = function () { return S.modo === 'tv' && S.g ? tvDebate() : debateMesa(); };
+var lobbyCel = T.lobby;
+T.lobby = function () { return S.modo === 'tv' ? tvLobby() : lobbyCel(); };
+CD.AO_ENTRAR.tvFase = function () { if (S.aguardeMsg === 'noite' || S.aguardeMsg === 'juri' || S.aguardeMsg === 'vinganca') CD.u.coracao(1000); };
+var debateEntrar = CD.AO_ENTRAR.debate;
+CD.AO_ENTRAR.debate = function () { debateEntrar(); if (S.modo === 'tv') feedTV(); };
+
 /* ================= ganchos no app ================= */
 var MENU = {
   criarSala: function () { criarSala(0); },
   entrarSala: entrarSala,
+  entrarTV: entrarTV,
   solo: function () {
     S.nomeOnline = limparNome(S.nomeOnline); if (S.nomeOnline === 'Jogador') S.nomeOnline = 'Você';
     G = novoG(false); G.slots.push(slotHost());
@@ -877,7 +1006,8 @@ var MENU = {
     u.gravarLS('sessao_host', ''); u.gravarLS('sessao_cli', '');
     /* avisa direto no servidor (a fila normal é descartada ao fechar a rede) */
     if (S.souHost && G && G.rede && Canal.sala) {
-      var itens = G.slots.filter(function (s) { return !s.local && !s.bot && s.conn; }).map(function (s) { return { para: s.conn.peer, corpo: JSON.stringify({ t: 'erro', msg: 'O anfitrião encerrou a sala.' }) }; });
+      var itens = G.slots.filter(function (s) { return !s.local && !s.bot && s.conn; }).map(function (s) { return s.conn.peer; }).concat(Object.keys(TVS))
+        .map(function (p) { return { para: p, corpo: JSON.stringify({ t: 'erro', msg: 'O anfitrião encerrou a sala.' }) }; });
       if (itens.length) post({ acao: 'env', sala: Canal.sala, de: Canal.eu, itens: itens }).catch(function () {});
     }
     encerrarRede(); if (CD.IA) CD.IA.parar();
@@ -908,6 +1038,12 @@ CD.interceptar = function (act, b) {
   return true;
 };
 CD.posRender = function () {
+  if (S.modo === 'tv') {
+    document.body.classList.add('tv');
+    document.querySelectorAll('#app .corpo [data-act]').forEach(function (b) { if (b.classList.contains('btn')) b.remove(); else b.disabled = true; });
+    return;
+  }
+  document.body.classList.remove('tv');
   if (S.modo !== 'cliente') return;
   document.querySelectorAll('#app [data-act]').forEach(function (b) {
     if (!SO_HOST[b.dataset.act]) return;
@@ -1003,6 +1139,7 @@ function motivo(canal) {
 }
 function renderChat(forcar) {
   montarChat();
+  if (S.modo === 'tv') { if (chat) chat.root.hidden = true; feedTV(); return; }
   var ativo = u.online() && S.tela !== 'menu' && S.tela !== 'conectando';
   chat.root.hidden = !ativo;
   if (!ativo) return;
@@ -1035,6 +1172,7 @@ var toastT = null;
 function receberMsg(m) {
   if (!m) return;
   S.chat = (S.chat || []).concat([m]).slice(-200);
+  if (S.modo === 'tv') { feedTV(); if (!m.sis) CD.Som.tom(1320, 0.07, 'sine', 0.06); return; }
   if (m.de !== S.me && !m.sis && !(S.chatAberto && S.chatCanal === m.canal)) {
     S.naoLidas = (S.naoLidas || 0) + 1;
     if (!S.chatAberto) {
