@@ -223,6 +223,7 @@ app.addEventListener('click', function (e) {
   if (b.dataset.act === 'som') { Som.ligado = !Som.ligado; Som.init(); if (!Som.ligado) Voz.calar(); b.outerHTML = botaoSom(); var vv = app.querySelector('video'); if (vv) vv.muted = !Som.ligado || !vv.hasAttribute('data-som'); return; }
   Som.init(); Voz.ligar();
   if (b.dataset.act === 'regras') { abrirRegras(); return; }
+  if (b.dataset.act === 'pedirSair') { pedirSair(); return; }
   if (CD.interceptar && CD.interceptar(b.dataset.act, b)) return;
   var antes = S.tela;
   if (!ACOES[b.dataset.act]) return;
@@ -451,6 +452,31 @@ var REGRAS = [
   ['Eventos', 'A partir da segunda noite, às vezes algo muda: <b>Apagão</b> (o médico não age), <b>Tempestade</b> (debate pela metade), <b>Dia de fúria</b> (empate condena) e <b>Carta anônima</b> (um de três nomes é assassino).'],
   ['Online', 'Um cria a sala e passa o código. Cada um joga no próprio celular. O chat da cidade fecha à noite; os assassinos têm um chat secreto; quem morre conversa no chat dos mortos. Se alguém cair, toque em "Voltar para a sala" no menu.']
 ];
+/* sair da partida a qualquer momento, com confirmação */
+function pedirSair() {
+  var velho = document.getElementById('sairDlg'); if (velho) velho.remove();
+  var on = online(), host = S.souHost, rede = S.rede, emJogo = S.tela !== 'lobby';
+  var tit, txt, ok;
+  if (on && host && rede) { tit = 'Encerrar a sala?'; txt = emJogo ? 'A partida acaba para todos os jogadores e todos voltam ao menu.' : 'Os jogadores que entraram voltam ao menu.'; ok = 'Encerrar a sala'; }
+  else if (on && host) { tit = 'Sair da partida?'; txt = 'A partida contra os agentes será encerrada.'; ok = 'Sair para o menu'; }
+  else if (on) { tit = 'Sair da sala?'; txt = emJogo ? 'A partida continua para os outros sem você.' : 'Você pode entrar de novo com o código.'; ok = 'Sair da sala'; }
+  else { tit = 'Voltar ao menu?'; txt = 'A partida atual será perdida.'; ok = 'Voltar ao menu'; }
+  var d = document.createElement('div'); d.id = 'sairDlg'; d.setAttribute('role', 'alertdialog'); d.setAttribute('aria-modal', 'true'); d.setAttribute('aria-labelledby', 'sairTit'); d.setAttribute('aria-describedby', 'sairTxt');
+  d.innerHTML = '<div class="saircaixa"><h2 id="sairTit">' + tit + '</h2><p id="sairTxt">' + txt + '</p>' +
+    '<button type="button" class="btn perigo" id="sairOk">' + ok + '</button><button type="button" class="btn sec" id="sairNao">Continuar jogando</button></div>';
+  document.body.appendChild(d);
+  var volta = document.activeElement, fechar = function () { d.remove(); document.removeEventListener('keydown', esc1); if (volta && volta.isConnected && volta.focus) volta.focus(); };
+  var esc1 = function (e) { if (e.key === 'Escape') { e.preventDefault(); fechar(); } };
+  document.addEventListener('keydown', esc1);
+  d.addEventListener('click', function (e) { if (e.target === d) fechar(); });
+  d.querySelector('#sairNao').addEventListener('click', fechar);
+  d.querySelector('#sairOk').addEventListener('click', function () {
+    fechar();
+    if (online() || S.tela === 'lobby' && S.modo !== 'local') { if (CD.interceptar) CD.interceptar('sair', { dataset: {}, classList: { contains: function () { return false; } } }); return; }
+    limpar(); S.g = null; S.tela = 'menu'; S.erro = ''; render(true);
+  });
+  d.querySelector('#sairNao').focus();
+}
 function abrirRegras() {
   var velho = document.getElementById('regras'); if (velho) velho.remove();
   var d = document.createElement('div'); d.id = 'regras'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-modal', 'true'); d.setAttribute('aria-labelledby', 'regrasTit');
@@ -605,7 +631,8 @@ function render(mudou) {
   limpar();
   var r = TELAS[S.tela]();
   document.body.className = r[0];
-  app.innerHTML = r[1] + botaoSom() + '<button type="button" class="som ajuda" data-act="regras" aria-label="Como jogar">?</button>';
+  app.innerHTML = r[1] + botaoSom() + '<button type="button" class="som ajuda" data-act="regras" aria-label="Como jogar">?</button>' +
+    (S.tela !== 'menu' && S.tela !== 'conectando' ? '<button type="button" class="som sairbtn" data-act="pedirSair" aria-label="Sair para o menu"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4H5v16h5M14 8l4 4-4 4M18 12H9" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>' : '');
   if (CD.posRender) CD.posRender(mudou);
   if (S.animar) { S.animar = false; var c = app.querySelector('.carta'); if (c) { c.classList.remove('virada'); void c.offsetWidth; c.classList.add('virada'); } }
   if (mudou) {

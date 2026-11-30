@@ -875,7 +875,11 @@ var MENU = {
   retomarCli: function () { var x = lerSessao('sessao_cli'); if (x) { S.codigo = x.codigo; entrarSala(); } else CD.render(true); },
   sair: function () {
     u.gravarLS('sessao_host', ''); u.gravarLS('sessao_cli', '');
-    if (S.souHost && G && G.rede && G.slots.length > 1) G.slots.forEach(function (s, i) { if (!s.local && !s.bot) enviarPara(i, { t: 'erro', msg: 'O anfitrião encerrou a sala.' }); });
+    /* avisa direto no servidor (a fila normal é descartada ao fechar a rede) */
+    if (S.souHost && G && G.rede && Canal.sala) {
+      var itens = G.slots.filter(function (s) { return !s.local && !s.bot && s.conn; }).map(function (s) { return { para: s.conn.peer, corpo: JSON.stringify({ t: 'erro', msg: 'O anfitrião encerrou a sala.' }) }; });
+      if (itens.length) post({ acao: 'env', sala: Canal.sala, de: Canal.eu, itens: itens }).catch(function () {});
+    }
     encerrarRede(); if (CD.IA) CD.IA.parar();
     G = null; S.avs = null; S.modo = 'local'; S.souHost = false; S.rede = false; S.erro = ''; S.tela = 'menu'; S.chat = []; S.chave = ''; S.chatAberto = false;
     CD.render(true); renderChat();
