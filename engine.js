@@ -18,7 +18,7 @@
     embaralhar(papeis, rnd);
     return {
       jogadores: nomes.map(function (nome, i) { return { id: i, nome: nome, papel: papeis[i], vivo: true }; }),
-      noite: 0, dia: 0, ultimaProtecao: null, acoes: null, votos: null, vencedor: null, alibis: [], evento: null, ultimoEvento: null
+      noite: 0, dia: 0, ultimaProtecao: null, acoes: null, votos: null, vencedor: null, alibis: [], evento: null, ultimoEvento: null, hist: []
     };
   }
   function vivos(g) { return g.jogadores.filter(function (j) { return j.vivo; }); }
@@ -63,6 +63,7 @@
       else { g.jogadores[a.ataque].vivo = false; eliminado = a.ataque; }
     }
     g.ultimaProtecao = a.protegido; g.dia++; g.votos = {};
+    if (g.hist) g.hist.push({ t: 'noite', n: g.noite, ataque: a.ataque, protegido: a.protegido, investigado: a.investigado, morreu: eliminado, salvo: salvo, evento: g.evento });
     checarVitoria(g);
     return { eliminado: eliminado, salvo: salvo };
   }
@@ -84,6 +85,7 @@
     Object.keys(votos).forEach(function (k) { if (votos[k]) sim++; else nao++; });
     var culpado = sim > nao || (!!empateCondena && sim === nao && sim > 0);
     if (culpado) g.jogadores[acusado].vivo = false;
+    if (g.hist) g.hist.push({ t: 'juri', n: g.dia, reu: acusado, sim: sim, nao: nao, culpado: culpado });
     checarVitoria(g);
     return { sim: sim, nao: nao, culpado: culpado };
   }
@@ -97,7 +99,7 @@
     return id;
   }
   /* vinganca: o vingador eliminado leva alguem junto */
-  function vingar(g, alvo) { g.jogadores[alvo].vivo = false; checarVitoria(g); }
+  function vingar(g, alvo) { g.jogadores[alvo].vivo = false; if (g.hist) g.hist.push({ t: 'vinganca', n: g.dia, alvo: alvo }); checarVitoria(g); }
   /* carta anonima: tres vivos, exatamente um deles assassino; null se nao der para montar */
   function cartaAnonima(g, rnd) {
     rnd = rnd || Math.random;

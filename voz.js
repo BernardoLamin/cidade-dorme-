@@ -60,8 +60,12 @@ Mic.ligar = function () {
   if (Mic.pedindo || !disponivel()) return;
   Mic.pedindo = true; desenhar();
   navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }).then(function (st) {
-    Mic.pedindo = false; Mic.stream = st; Mic.quer = true;
-    aplicarRegra(); CD.rede.avisarVoz(true);
+    Mic.stream = st; Mic.quer = true; aplicarRegra();
+    CD.rede.abrirVoz(function (ok) {
+      Mic.pedindo = false;
+      if (!ok) { Mic.erro = true; st.getTracks().forEach(function (t) { t.stop(); }); Mic.stream = null; Mic.quer = false; desenhar(); return; }
+      CD.rede.avisarVoz(true); desenhar();
+    });
   }, function () {
     Mic.pedindo = false; Mic.erro = true; desenhar();
   });

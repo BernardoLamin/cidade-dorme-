@@ -40,7 +40,7 @@ function entre(a, b) { return a + Math.random() * (b - a); }
 /* ---------------- cliente do Gemini ---------------- */
 var SERVIDOR = 'https://br-gentle-cell-bcimgw5n-gemini.compute.c-16.us-east-1.aws.neon.tech/';
 function chaveLocal() { return (S.iaChave || '').trim(); }
-var MODELOS = ['gemini-flash-latest', 'gemini-2.5-flash', 'gemini-2.5-flash-lite'];
+var MODELOS = ['gemini-3.5-flash-lite', 'gemini-flash-lite-latest', 'gemini-3.1-flash-lite', 'gemini-flash-latest', 'gemini-2.5-flash'];
 var Gem = { fila: [], ocupado: false, ultimo: 0, pausaAte: 0, modelo: 0, ok: 0 };
 function limparJson(t) { t = String(t || '').trim(); var a = t.indexOf('{'), b = t.lastIndexOf('}'); return a >= 0 && b > a ? t.slice(a, b + 1) : t; }
 function chamar(sistema, texto) {
@@ -48,7 +48,7 @@ function chamar(sistema, texto) {
   var chave = (S.iaChave || '').trim(), modelo = MODELOS[Gem.modelo] || MODELOS[0];
   var corpo = { systemInstruction: { parts: [{ text: sistema }] }, contents: [{ role: 'user', parts: [{ text: texto }] }],
     generationConfig: { temperature: 1.0, maxOutputTokens: 300, responseMimeType: 'application/json' } };
-  if (/2\.5/.test(modelo)) corpo.generationConfig.thinkingConfig = { thinkingBudget: 0 };
+  corpo.generationConfig.thinkingConfig = /2\.5/.test(modelo) ? { thinkingBudget: 0 } : { thinkingLevel: 'minimal' };
   var ctl = window.AbortController ? new AbortController() : null, t = setTimeout(function () { if (ctl) ctl.abort(); }, 15000);
   return fetch('https://generativelanguage.googleapis.com/v1beta/models/' + modelo + ':generateContent?key=' + encodeURIComponent(chave), {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo), signal: ctl ? ctl.signal : undefined

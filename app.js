@@ -144,7 +144,8 @@ function abrirDebate() { S.total = S.resta = Math.round(S.minutos * 60 * (S.g.ev
 function vingancaPendente() { return J(S.rev.id).papel === 'vingador' && !S.vingou && Motor.vivos(S.g).length > 0; }
 function montarManha() {
   var g = S.g; S.manha = [];
-  if (S.rn.eliminado != null) { S.pista = Motor.pista(g); if (S.pista != null) S.manha.push('pista'); }
+  S.pista = Motor.pista(g); if (S.pista != null) S.manha.push('pista');
+  S.pista2 = S.nA === 2 && S.pista != null ? Motor.pista(g) : null;
   if (g.evento === 'carta') { S.carta = Motor.cartaAnonima(g); if (!S.carta) g.evento = null; }
   if (g.evento && g.evento !== 'apagao') S.manha.push('evento');
   avancarManha();
@@ -159,8 +160,8 @@ function proximo() {
   else { S.rj = Motor.julgar(S.g, S.rv.acusado, S.juri, S.g.evento === 'furia'); S.tela = 'veredito'; }
 }
 var ACOES = {
-  n: function (v) { S.n = Number(v); S.nA = S.n === 6 ? 1 : 2; },
-  nA: function (v) { S.nA = Number(v); },
+  n: function (v) { S.n = Number(v); if (S.n < 8) S.nA = 1; },
+  nA: function (v) { S.nA = Number(v) === 2 && S.n >= 8 ? 2 : 1; },
   min: function (v) { S.minutos = Number(v); },
   comecar: comecar,
   souEu: function () {
@@ -212,7 +213,7 @@ var ACOES = {
   },
   anoitecer: abrirNoite,
   denovo: comecar,
-  trocar: function () { S.tela = 'inicio'; S.g = null; },
+  trocar: function () { S.tela = 'inicio'; S.g = null; S.placar = null; },
   jogarLocal: function () { S.erro = ''; S.avs = null; S.tela = 'inicio'; },
   escAv: function (v) { S.meuAv = Number(v) || 1; gravarLS('avatar', String(S.meuAv)); },
   menu: function () { S.erro = ''; S.tela = 'menu'; }
@@ -221,6 +222,7 @@ app.addEventListener('click', function (e) {
   var b = e.target.closest('[data-act]'); if (!b || b.disabled) return;
   if (b.dataset.act === 'som') { Som.ligado = !Som.ligado; Som.init(); if (!Som.ligado) Voz.calar(); b.outerHTML = botaoSom(); var vv = app.querySelector('video'); if (vv) vv.muted = !Som.ligado || !vv.hasAttribute('data-som'); return; }
   Som.init(); Voz.ligar();
+  if (b.dataset.act === 'regras') { abrirRegras(); return; }
   if (CD.interceptar && CD.interceptar(b.dataset.act, b)) return;
   var antes = S.tela;
   if (!ACOES[b.dataset.act]) return;
@@ -237,7 +239,9 @@ app.addEventListener('input', function (e) {
 var TELAS = {
   menu: function () {
     return ['noite', cena('noite.jpg') + '<div class="corpo">' +
-      '<div><h1 class="titulo" tabindex="-1">CIDADE DORME</h1><p style="margin-top:8px">Alguém entre vocês mata à noite. Descubra quem antes que seja tarde.</p></div>' +
+      '<div><h1 class="titulo" tabindex="-1">CIDADE DORME</h1><p style="margin-top:8px">Alguém entre vocês mata à noite. Descubra quem antes que seja tarde.</p>' +
+      (historicoTexto() ? '<p class="aviso" style="margin-top:6px">Seu histórico: ' + historicoTexto() + '</p>' : '') + '</div>' +
+      btn('regras', 'Como jogar', 'sec') +
       (S.erro ? '<p class="erro" role="alert">' + esc(S.erro) + '</p>' : '') +
       '<div><p class="rotulo" style="margin-bottom:8px">Seu personagem</p><div class="escav">' + [1, 2, 3, 4, 5, 6, 7, 8].map(function (n) {
         return '<button type="button" data-act="escAv" data-v="' + n + '" aria-pressed="' + (S.meuAv === n) + '" aria-label="Personagem ' + n + '"><img src="' + A + 'avatar_' + n + '.jpg" alt=""></button>';
@@ -261,7 +265,7 @@ var TELAS = {
       '<div><h1 class="titulo" tabindex="-1">CIDADE DORME</h1><p style="margin-top:8px">Alguém entre vocês mata à noite. Um celular só: passem o aparelho de mão em mão.</p></div>' +
       grupo('Jogadores', seg('n', 6, S.n, '6') + seg('n', 7, S.n, '7') + seg('n', 8, S.n, '8')) +
       '<div class="nomes">' + campos + '</div>' +
-      grupo('Assassinos', seg('nA', 1, S.nA, '1 (longa)') + seg('nA', 2, S.nA, '2 (curta)')) +
+      grupo('Assassinos', seg('nA', 1, S.nA, '1') + seg('nA', 2, S.nA, '2 (só com 8)').replace('<button', S.n < 8 ? '<button disabled' : '<button')) +
       grupo('Tempo de debate', seg('min', 1, S.minutos, '1 min') + seg('min', 2, S.minutos, '2 min') + seg('min', 3, S.minutos, '3 min')) +
       grupo('Extras', tog('vingador', 'Vingador') + tog('eventos', 'Eventos')) +
       '<p class="aviso">Nesta partida: ' + (um() ? '1 assassino' : '2 assassinos') + ', 1 médico, 1 investigador' + (temV ? ', 1 vingador' : '') + ' e ' + (S.n - 2 - S.nA - (temV ? 1 : 0)) + ' inocentes.' + (S.eventos ? ' A partir da segunda noite, eventos podem mudar as regras.' : '') + '</p>' +
@@ -285,7 +289,7 @@ var TELAS = {
       : '<h2>Toque na carta para virar</h2><p>Confira se ninguém está olhando.</p>';
     return ['noite', '<div class="corpo centro" style="padding-top:34px"><p class="rotulo">Só ' + esc(j.nome) + ' vê esta tela</p><h1 tabindex="-1">Sua carta</h1>' +
       '<button type="button" class="carta-btn" data-act="virar" aria-label="Virar a carta"' + (S.virada ? ' disabled' : '') + '><div class="carta' + (S.virada ? ' virada' : '') + '">' +
-      '<img src="' + A + 'carta_verso.jpg" alt=""><img class="frente" src="' + A + p.carta + '" alt=""></div></button>' + info + '</div>'];
+      '<img src="' + A + 'carta_verso.jpg" alt="" decoding="sync"><img class="frente" src="' + A + p.carta + '" alt="" decoding="sync"></div></button>' + info + '</div>'];
   },
   noiteIntro: function () {
     var fala = NARRA_NOITE[Math.min(S.g.noite, NARRA_NOITE.length) - 1];
@@ -351,7 +355,7 @@ var TELAS = {
       : '<h2 class="pulsa">' + (S.modo === 'cliente' ? esc(S.hostNome) + ' vai revelar a carta' : 'Toque na carta para revelar') + '</h2>';
     return ['noite', '<div class="corpo centro" style="padding-top:34px"><p class="rotulo">' + 'Dia ' + S.g.dia + (S.rev.vinganca ? ' · a vingança' : (voto ? ' · sentença cumprida' : ' · a vítima')) + '</p><h1 tabindex="-1">Quem era ' + esc(j.nome) + '?</h1>' +
       '<button type="button" class="carta-btn" data-act="virarRev" aria-label="Revelar a carta"' + (S.virada ? ' disabled' : '') + '><div class="carta' + (S.virada ? ' virada' : '') + '">' +
-      '<img src="' + A + 'carta_verso.jpg" alt=""><img class="frente" src="' + A + p.carta + '" alt=""></div></button>' + info + '</div>'];
+      '<img src="' + A + 'carta_verso.jpg" alt="" decoding="sync"><img class="frente" src="' + A + p.carta + '" alt="" decoding="sync"></div></button>' + info + '</div>'];
   },
   vinganca: function () {
     var j = J(S.rev.id), alvo = S.sel != null ? ' ' + esc(J(S.sel).nome) : '';
@@ -372,7 +376,8 @@ var TELAS = {
     var j = J(S.pista), fala = NARRA_PISTA[(S.g.dia - 1) % NARRA_PISTA.length];
     return ['dia', cena('dia.jpg', 'baixa') + '<div class="corpo centro"><p class="rotulo">Dia ' + S.g.dia + ' · pista do crime</p><h1 tabindex="-1">Acharam uma pista</h1>' +
       '<p class="pulsa" id="sus" style="color:var(--fg);font-size:19px">Os moradores vasculham a cena do crime...</p>' +
-      '<div class="cartao revela" id="laudo" style="background:#fff">' + av(j.id, 'g') + '<h2 style="color:#146b34">' + esc(j.nome) + ' tem um álibi</h2><p>' + fala + ' ' + esc(j.nome) + ' não matou ninguém.</p></div>' +
+      '<div class="cartao revela" id="laudo" style="background:#fff">' + av(j.id, 'g') + '<h2 style="color:#146b34">' + esc(j.nome) + ' tem um álibi</h2><p>' + fala + ' ' + esc(j.nome) + ' não matou ninguém.</p>' +
+      (S.pista2 != null ? '<p style="margin-top:6px"><b>' + esc(J(S.pista2).nome) + '</b> também tem álibi.</p>' : '') + '</div>' +
       '<div class="cresce"></div>' + btn('aposPista', 'Ir para o debate', 'revela') + '</div>'];
   },
   debate: function () {
@@ -432,9 +437,80 @@ var TELAS = {
     return [c ? 'dia' : 'noite', (c ? video('confete.mp4', 'vitoria_cidadaos.jpg', '', 'loop') : video('ataque.mp4', 'ataque_poster.jpg', '', 'loop data-som')) + '<div class="corpo"><div><p class="rotulo">Fim de jogo · ' + S.g.noite + (S.g.noite === 1 ? ' noite' : ' noites') + '</p>' +
       '<h1 tabindex="-1" style="font-size:40px;color:' + (c ? '#146b34' : '#ff7a7a') + '">' + (c ? 'A cidade venceu!' : (um() ? 'O assassino venceu!' : 'Os assassinos venceram!')) + '</h1>' +
       '<p style="margin-top:6px">' + frase + ' Veja quem era quem:</p></div>' +
-      '<div class="grade">' + lista + '</div><div class="cresce"></div>' + btn('denovo', 'Jogar de novo') + btn('trocar', online() ? 'Voltar para a sala' : 'Trocar jogadores', 'sec') + '</div>'];
+      '<div class="grade">' + lista + '</div>' + placarHtml() + resumoHtml() + '<div class="cresce"></div>' + btn('denovo', 'Jogar de novo') + btn('trocar', online() ? 'Voltar para a sala' : 'Trocar jogadores', 'sec') + '</div>'];
   }
 };
+
+/* ---------- como jogar (painel por cima de qualquer tela) ---------- */
+var REGRAS = [
+  ['O objetivo', 'Um assassino (ou dois, com 8 jogadores) se esconde entre os moradores. A cidade vence se eliminar todos os assassinos. Os assassinos vencem quando ficam em número igual ao dos outros.'],
+  ['Os papéis', '<b>Assassino:</b> toda noite escolhe uma vítima. De dia, finge ser inocente.<br><b>Médico:</b> toda noite protege alguém do ataque (pode se proteger, mas não duas noites seguidas).<br><b>Investigador:</b> toda noite descobre se alguém saiu de casa. Quem sai é assassino ou médico.<br><b>Vingador:</b> se for eliminado, leva alguém junto.<br><b>Inocente:</b> não age à noite; debate e vota.'],
+  ['A noite', 'Todo mundo escolhe alguém em segredo, até quem não tem poder, para ninguém se entregar pelo tempo de tela. Depois vem o ataque.'],
+  ['O dia', '1. A cidade descobre quem morreu e a carta da vítima é revelada.<br>2. Uma pista dá álibi a alguém que com certeza não é assassino.<br>3. Debate com tempo marcado: acuse, defenda, minta.<br>4. Cada um acusa alguém em segredo. O mais acusado vai a julgamento (empate: ninguém).<br>5. O acusado tem 20 segundos de defesa.<br>6. A cidade vota culpado ou inocente. Empate absolve. Condenado sai e sua carta é revelada.'],
+  ['Eventos', 'A partir da segunda noite, às vezes algo muda: <b>Apagão</b> (o médico não age), <b>Tempestade</b> (debate pela metade), <b>Dia de fúria</b> (empate condena) e <b>Carta anônima</b> (um de três nomes é assassino).'],
+  ['Online', 'Um cria a sala e passa o código. Cada um joga no próprio celular. O chat da cidade fecha à noite; os assassinos têm um chat secreto; quem morre conversa no chat dos mortos. Se alguém cair, toque em "Voltar para a sala" no menu.']
+];
+function abrirRegras() {
+  var velho = document.getElementById('regras'); if (velho) velho.remove();
+  var d = document.createElement('div'); d.id = 'regras'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-modal', 'true'); d.setAttribute('aria-labelledby', 'regrasTit');
+  d.innerHTML = '<div class="regcaixa"><div class="regcab"><h2 id="regrasTit">Como jogar</h2><button type="button" class="chatfechar" id="regrasFechar" aria-label="Fechar">' +
+    '<svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button></div>' +
+    '<div class="regcorpo">' + REGRAS.map(function (r) { return '<section><h3>' + r[0] + '</h3><p>' + r[1] + '</p></section>'; }).join('') + '</div></div>';
+  document.body.appendChild(d);
+  var volta = document.activeElement, fechar = function () { d.remove(); document.removeEventListener('keydown', esc1); if (volta && volta.focus) volta.focus(); };
+  var esc1 = function (e) { if (e.key === 'Escape') { e.preventDefault(); fechar(); } };
+  document.addEventListener('keydown', esc1);
+  d.addEventListener('click', function (e) { if (e.target === d) fechar(); });
+  d.querySelector('#regrasFechar').addEventListener('click', fechar);
+  d.querySelector('#regrasFechar').focus();
+}
+
+/* ---------- resumo da partida e histórico ---------- */
+function resumoHtml() {
+  var g = S.g; if (!g || !g.hist || !g.hist.length) return '';
+  function n(id) { return id == null ? 'ninguém' : esc(J(id).nome); }
+  var assassinos = g.jogadores.filter(function (j) { return j.papel === 'vilao'; }).map(function (j) { return j.nome; });
+  var med = g.jogadores.filter(function (j) { return j.papel === 'medico'; })[0], inv = g.jogadores.filter(function (j) { return j.papel === 'investigador'; })[0];
+  var linhas = g.hist.map(function (h) {
+    if (h.t === 'noite') {
+      var partes = [(assassinos.length > 1 ? 'Os assassinos atacaram ' : esc(assassinos[0] || 'O assassino') + ' atacou ') + n(h.ataque) + (h.salvo ? ', mas ' + esc(med ? med.nome : 'o médico') + ' salvou' : '') + '.'];
+      if (h.evento === 'apagao') partes.push('Apagão: o médico não saiu.');
+      else if (h.protegido != null && !h.salvo) partes.push(esc(med ? med.nome : 'O médico') + ' protegeu ' + n(h.protegido) + '.');
+      if (h.investigado != null) partes.push(esc(inv ? inv.nome : 'O investigador') + ' investigou ' + n(h.investigado) + '.');
+      return '<li><b>Noite ' + h.n + '</b> ' + partes.join(' ') + '</li>';
+    }
+    if (h.t === 'juri') return '<li><b>Dia ' + h.n + '</b> ' + n(h.reu) + ' foi a julgamento e ' + (h.culpado ? 'condenado' : 'absolvido') + ' (' + h.sim + ' × ' + h.nao + ').</li>';
+    if (h.t === 'vinganca') return '<li><b>Dia ' + h.n + '</b> O Vingador levou ' + n(h.alvo) + ' junto.</li>';
+    return '';
+  }).join('');
+  return '<details class="resumo"><summary>O que aconteceu em cada noite</summary><ul>' + linhas + '</ul></details>';
+}
+function placarHtml() {
+  var p = S.placar; if (!p) return '';
+  var nomes = Object.keys(p).filter(function (k) { return p[k].j > 1 || p[k].v > 0; });
+  if (!nomes.length) return '';
+  nomes.sort(function (a, b) { return p[b].v - p[a].v || p[b].j - p[a].j; });
+  return '<div class="placar"><p class="rotulo">Placar desta sala</p><ol>' + nomes.map(function (k) {
+    return '<li><span>' + esc(k) + '</span><b>' + p[k].v + ' vitória' + (p[k].v === 1 ? '' : 's') + '</b></li>';
+  }).join('') + '</ol></div>';
+}
+/* histórico deste aparelho: só conta quando se sabe quem é você (online ou solo) */
+function contarHistorico() {
+  if (!online() || !S.g || !S.g.vencedor || S.contado === S.chave) return;
+  S.contado = S.chave;
+  var eu = S.g.jogadores[S.me]; if (!eu) return;
+  var h; try { h = JSON.parse(lerLS('historico', '') || '{}'); } catch (e) { h = {}; }
+  h.j = (h.j || 0) + 1;
+  var ganhei = (eu.papel === 'vilao') === (S.g.vencedor === 'viloes');
+  if (ganhei) h.v = (h.v || 0) + 1;
+  if (eu.papel === 'vilao') { h.aj = (h.aj || 0) + 1; if (ganhei) h.av = (h.av || 0) + 1; }
+  gravarLS('historico', JSON.stringify(h));
+}
+function historicoTexto() {
+  var h; try { h = JSON.parse(lerLS('historico', '') || '{}'); } catch (e) { h = {}; }
+  if (!h.j) return '';
+  return h.j + ' partida' + (h.j === 1 ? '' : 's') + ', ' + (h.v || 0) + ' vitória' + (h.v === 1 ? '' : 's') + (h.aj ? ' · como assassino: ' + (h.av || 0) + ' de ' + h.aj : '');
+}
 
 /* ---------- efeitos ao entrar em cada tela ---------- */
 function tique(soa) {
@@ -516,13 +592,19 @@ var AO_ENTRAR = {
       Voz.falar(r.culpado ? 'Culpado!' : 'Absolvido.');
     });
   },
-  fim: function () { if (S.g.vencedor === 'cidadaos') Som.vitoria(); Voz.falar(S.g.vencedor === 'cidadaos' ? 'A cidade venceu!' : (um() ? 'O assassino venceu.' : 'Os assassinos venceram.')); }
+  fim: function () {
+    contarHistorico();
+    if (!online()) {
+      S.placar = S.placar || {};
+      S.g.jogadores.forEach(function (j) { var p = S.placar[j.nome] || (S.placar[j.nome] = { j: 0, v: 0 }); p.j++; if ((j.papel === 'vilao') === (S.g.vencedor === 'viloes')) p.v++; });
+      render(false);
+    } if (S.g.vencedor === 'cidadaos') Som.vitoria(); Voz.falar(S.g.vencedor === 'cidadaos' ? 'A cidade venceu!' : (um() ? 'O assassino venceu.' : 'Os assassinos venceram.')); }
 };
 function render(mudou) {
   limpar();
   var r = TELAS[S.tela]();
   document.body.className = r[0];
-  app.innerHTML = r[1] + botaoSom();
+  app.innerHTML = r[1] + botaoSom() + '<button type="button" class="som ajuda" data-act="regras" aria-label="Como jogar">?</button>';
   if (CD.posRender) CD.posRender(mudou);
   if (S.animar) { S.animar = false; var c = app.querySelector('.carta'); if (c) { c.classList.remove('virada'); void c.offsetWidth; c.classList.add('virada'); } }
   if (mudou) {
@@ -539,5 +621,16 @@ var CD = window.CD = {
     mostrar: mostrar, texto: texto, vibrar: vibrar, somRevelacao: somRevelacao, eraTexto: eraTexto, lerLS: lerLS, gravarLS: gravarLS, online: online, um: um, limpar: limpar }
 };
 window.__S = S;
-CD.iniciar = function () { render(false); };
+/* guarda as imagens já carregadas na memória: a carta não pisca em branco ao virar nem ao trocar de tela */
+var CACHE_IMG = [];
+function preCarregar() {
+  var nomes = ['carta_verso', 'carta_inocente', 'carta_investigador', 'carta_medico', 'carta_vilao', 'carta_vingador', 'noite', 'dia', 'vitoria_cidadaos', 'vitoria_viloes', 'ataque_poster', 'tempestade_poster'];
+  for (var i = 1; i <= 8; i++) nomes.push('avatar_' + i);
+  nomes.forEach(function (n, k) {
+    var im = new Image(); im.decoding = 'async'; im.src = A + n + '.jpg';
+    if (k < 6 && im.decode) im.decode().catch(function () {});
+    CACHE_IMG.push(im);
+  });
+}
+CD.iniciar = function () { preCarregar(); render(false); };
 })();

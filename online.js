@@ -10,13 +10,74 @@ var TELAS_DIA = { amanhecer: 1, revelacao: 1, pista: 1, evento: 1, debate: 1, de
 var G = null;
 var Rede = { peer: null, conn: null };
 
-/* ================= rede ================= */
-function opcoesPeer() {
-  var q = null; try { q = new URLSearchParams(location.search).get('peer'); } catch (e) {}
-  if (q) { var p = q.split(':'); return { host: p[0], port: Number(p[1]) || 9000, path: '/', secure: false, debug: 0 }; }
-  return { debug: 0 };
+/* ================= rede: caixa de mensagens no servidor =================
+   Ninguém se conecta direto a ninguém: anfitrião e jogadores deixam e buscam mensagens no servidor de salas.
+   Funciona em qualquer rede (4G, Wi-Fi da empresa) e sobrevive a quedas curtas. */
+var SERVIDOR = 'https://br-gentle-cell-bcimgw5n-sala.compute.c-16.us-east-1.aws.neon.tech/';
+try { var qs = new URLSearchParams(location.search).get('srv'); if (qs) SERVIDOR = qs; } catch (e) {}
+function post(obj, ms) {
+  var ctl = window.AbortController ? new AbortController() : null, t = setTimeout(function () { if (ctl) ctl.abort(); }, ms || 15000);
+  return fetch(SERVIDOR, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify(obj), signal: ctl ? ctl.signal : undefined })
+    .then(function (r) { clearTimeout(t); if (!r.ok) throw new Error('http ' + r.status); return r.json(); }, function (e) { clearTimeout(t); throw e; });
 }
-function idSala(c) { return 'cidadedorme-v1-' + c.toLowerCase(); }
+function novoId() { return 'c' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4); }
+var Canal = {
+  sala: '', eu: '', ultimo: 0, vivo: false, ger: 0, fila: [], enviando: false, falhas: 0, aoReceber: null, aoEstado: null,
+  abrir: function (sala, eu, ultimo, aoReceber, aoEstado) {
+    Canal.fechar();
+    Canal.sala = sala; Canal.eu = eu; Canal.ultimo = ultimo || 0; Canal.aoReceber = aoReceber; Canal.aoEstado = aoEstado;
+    Canal.vivo = true; Canal.falhas = 0; var g = ++Canal.ger;
+    (function laco() {
+      if (!Canal.vivo || g !== Canal.ger) return;
+      post({ acao: 'rec', sala: Canal.sala, para: Canal.eu, depois: Canal.ultimo, espera: 8000 }, 20000).then(function (r) {
+        if (!Canal.vivo || g !== Canal.ger) return;
+        Canal.falhas = 0;
+        if (Canal.aoEstado) Canal.aoEstado(true, r.hostIdade);
+        (r.msgs || []).forEach(function (m) {
+          if (m.id <= Canal.ultimo) return;
+          Canal.ultimo = m.id;
+          var d; try { d = JSON.parse(m.corpo); } catch (e) { return; }
+          try { Canal.aoReceber(m.de, d); } catch (e) { if (window.console) console.error(e); }
+        });
+        if (r.ultimo > Canal.ultimo) Canal.ultimo = r.ultimo;
+        setTimeout(laco, 0);
+      }, function () {
+        if (!Canal.vivo || g !== Canal.ger) return;
+        Canal.falhas++;
+        if (Canal.aoEstado) Canal.aoEstado(false, null);
+        setTimeout(laco, Math.min(5000, 800 * Canal.falhas));
+      });
+    })();
+  },
+  enviar: function (para, d) { if (!Canal.vivo) return; Canal.fila.push({ para: para, corpo: JSON.stringify(d) }); if (!Canal.enviando) setTimeout(Canal.descarregar, 0); },
+  descarregar: function () {
+    if (Canal.enviando || !Canal.fila.length || !Canal.vivo) return;
+    Canal.enviando = true;
+    /* do mesmo destinatário só vale a visão mais recente: descarta as velhas que ainda não saíram */
+    var lote = [], tam = 0;
+    while (Canal.fila.length && lote.length < 20 && tam < 90000) { var it = Canal.fila.shift(); tam += it.corpo.length; lote.push(it); }
+    var g = Canal.ger;
+    post({ acao: 'env', sala: Canal.sala, de: Canal.eu, itens: lote }).then(function () {
+      Canal.enviando = false; if (Canal.fila.length) Canal.descarregar();
+    }, function () {
+      Canal.enviando = false;
+      if (g !== Canal.ger) return;
+      Canal.fila = lote.concat(Canal.fila);
+      setTimeout(Canal.descarregar, 1500);
+    });
+  },
+  fechar: function () { Canal.vivo = false; Canal.ger++; Canal.fila = []; Canal.enviando = false; }
+};
+/* o anfitrião junta as visões: se um jogador já tem outra visão esperando na fila, troca pela nova */
+function enviarVisao(para, d) {
+  for (var i = 0; i < Canal.fila.length; i++) {
+    var it = Canal.fila[i];
+    if (it.para === para && it.visao) { it.corpo = JSON.stringify(d); return; }
+  }
+  Canal.enviar(para, d); Canal.fila[Canal.fila.length - 1].visao = true;
+}
+function fakeConn(id) { return { peer: id, visto: Date.now(), send: function (d) { if (d && d.t === 'view') enviarVisao(id, d); else Canal.enviar(id, d); }, close: function () {} }; }
+
 function gerarCodigo() { var L = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', c = ''; for (var i = 0; i < 4; i++) c += L[Math.floor(Math.random() * L.length)]; return c; }
 function limparNome(n) { return String(n || '').replace(/[<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, 12) || 'Jogador'; }
 function nomeUnico(n) {
@@ -24,11 +85,12 @@ function nomeUnico(n) {
   while (G.slots.some(function (s) { return s.nome.toLowerCase() === n.toLowerCase(); })) n = base.slice(0, 10) + ' ' + (k++);
   return n;
 }
+var batida = null, conns = {};
 function encerrarRede() {
   if (CD.Mic) CD.Mic.desligar();
-  try { if (Rede.conn) Rede.conn.close(); } catch (e) {}
+  Canal.fechar(); clearInterval(batida); batida = null; conns = {};
   try { if (Rede.peer) Rede.peer.destroy(); } catch (e) {}
-  Rede.peer = null; Rede.conn = null;
+  Rede.peer = null; Rede.conn = null; S.semHost = false;
 }
 function falha(msg) {
   encerrarRede(); if (CD.IA) CD.IA.parar();
@@ -46,66 +108,107 @@ function exigirNome() {
   u.gravarLS('nome', S.nomeOnline); return true;
 }
 
-function criarSala(tent) {
-  if (!exigirNome()) return;
-  if (typeof Peer === 'undefined') return falha('Não foi possível carregar a conexão. Verifique a internet.');
-  tent = tent || 0;
-  var codigo = gerarCodigo(), peer;
-  S.tela = 'conectando'; S.conectandoMsg = 'Criando a sala...'; CD.render(true);
-  try { peer = new Peer(idSala(codigo), opcoesPeer()); } catch (e) { return falha('Não foi possível criar a sala aqui.'); }
-  Rede.peer = peer;
-  var timer = setTimeout(function () { if (S.modo !== 'host') falha('O servidor de salas não respondeu. Tente de novo.'); }, 15000);
-  peer.on('open', function () {
-    clearTimeout(timer);
-    G = novoG(true); G.codigo = codigo; G.slots.push(slotHost());
-    S.modo = 'host'; S.souHost = true; S.chat = []; S.erro = ''; S.chave = '';
+/* ---------- partida salva no celular do anfitrião (para voltar depois de uma queda) ---------- */
+var ultimoSalvo = 0, salvarT = null, salvoMarca = '';
+window.addEventListener('pagehide', function () { ultimoSalvo = 0; salvarSessao(); });
+document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') { ultimoSalvo = 0; salvarSessao(); } });
+function salvarSessao() {
+  if (!G || !G.rede || S.modo !== 'host') return;
+  var agora = Date.now(), marca = G.fase + '|' + G.tela + '|' + (G.g ? G.g.noite + ':' + G.g.dia : '');
+  if (marca === salvoMarca && agora - ultimoSalvo < 1000) { clearTimeout(salvarT); salvarT = setTimeout(salvarSessao, 1100); return; }
+  ultimoSalvo = agora; salvoMarca = marca;
+  if (G.tela === 'debate' || G.tela === 'defesa') G.resta0 = restante();
+  try {
+    var txt = JSON.stringify({ codigo: G.codigo, ultimo: Canal.ultimo, ts: agora, G: G }, function (k, v) { return k === 'conn' ? undefined : v; });
+    u.gravarLS('sessao_host', txt);
+  } catch (e) {}
+}
+function lerSessao(k) {
+  try { var x = JSON.parse(u.lerLS(k, '') || 'null'); return x && Date.now() - x.ts < 3 * 3600000 ? x : null; } catch (e) { return null; }
+}
+function retomarHost() {
+  var x = lerSessao('sessao_host'); if (!x) { CD.render(true); return; }
+  S.tela = 'conectando'; S.conectandoMsg = 'Reabrindo a sala ' + x.codigo + '...'; CD.render(true);
+  post({ acao: 'criar', sala: x.codigo, retomar: true }).then(function () {
+    G = x.G;
+    G.slots.forEach(function (s) {
+      s.chatSig = '';
+      if (s.local) { s.online = true; s.voz = false; }
+      else if (!s.bot) { s.online = false; s.conn = null; s.voz = false; }
+      else if (s.mem) s.mem.agendado = {};
+    });
+    if (G.tela === 'debate' || G.tela === 'defesa') G.inicio = Date.now() - Math.max(0, (G.total - (G.resta0 || G.total)) * 1000);
+    S.modo = 'host'; S.souHost = true; S.rede = true; S.chat = []; S.erro = ''; S.chave = '';
+    abrirComoHost(x.codigo, x.ultimo);
+    chatSistema('cidade', G.slots[0].nome + ' voltou. A partida continua.');
     acordar(); transmitir(); renderChat();
-  });
-  peer.on('connection', function (conn) {
-    conn.on('data', function (d) { hostMsg(conn, d); });
-    conn.on('close', function () { hostCaiu(conn); });
-    conn.on('error', function () { hostCaiu(conn); });
-  });
-  peer.on('call', function (call) { if (CD.Mic) CD.Mic.chamadaRecebida(call); else call.close(); });
-  peer.on('disconnected', function () { if (!peer.destroyed) { try { peer.reconnect(); } catch (e) {} } });
-  peer.on('error', function (e) {
-    var tipo = e && e.type;
-    if (S.modo === 'host') return;
-    clearTimeout(timer);
-    if (tipo === 'unavailable-id' && tent < 3) { try { peer.destroy(); } catch (x) {} criarSala(tent + 1); return; }
-    falha('Não foi possível criar a sala. Verifique a internet.');
-  });
+  }, function () { falha('O servidor de salas não respondeu. Tente de novo em instantes.'); });
 }
 
+/* ---------- anfitrião ---------- */
+function abrirComoHost(codigo, ultimo) {
+  conns = {};
+  Canal.abrir(codigo, 'host', ultimo, function (de, d) {
+    if (!/^c[a-z0-9]+$/.test(de)) return;
+    var conn = conns[de] || (conns[de] = fakeConn(de));
+    conn.visto = Date.now();
+    hostMsg(conn, d);
+  }, function (ok) { S.hostSemRede = !ok; avisoConexao(); });
+  clearInterval(batida);
+  /* quem não dá sinal há 30 s é marcado como sem conexão */
+  batida = setInterval(function () {
+    if (!G) return;
+    var agora = Date.now();
+    G.slots.slice().forEach(function (s) { if (s.conn && s.online && agora - s.conn.visto > 30000) hostCaiu(s.conn); });
+    if (G.tela === 'debate' || G.tela === 'defesa') salvarSessao();
+  }, 5000);
+}
+function criarSala(tent) {
+  if (!exigirNome()) return;
+  tent = tent || 0;
+  var codigo = gerarCodigo();
+  S.tela = 'conectando'; S.conectandoMsg = 'Criando a sala...'; CD.render(true);
+  post({ acao: 'criar', sala: codigo }).then(function (r) {
+    if (!r.ok) { if (tent < 4) criarSala(tent + 1); else falha('Não foi possível criar a sala. Tente de novo.'); return; }
+    G = novoG(true); G.codigo = codigo; G.slots.push(slotHost());
+    S.modo = 'host'; S.souHost = true; S.rede = true; S.chat = []; S.erro = ''; S.chave = '';
+    abrirComoHost(codigo, r.ultimo);
+    acordar(); transmitir(); renderChat();
+  }, function () { falha('O servidor de salas não respondeu. Verifique a internet e tente de novo.'); });
+}
+
+/* ---------- jogador ---------- */
+var pulso = null;
 function entrarSala() {
   if (!exigirNome()) return;
   var codigo = String(S.codigo || '').trim().toUpperCase();
   if (!/^[A-Z0-9]{4}$/.test(codigo)) { S.erro = 'O código da sala tem 4 letras ou números.'; CD.render(true); return; }
-  if (typeof Peer === 'undefined') return falha('Não foi possível carregar a conexão. Verifique a internet.');
   S.codigo = codigo; S.tela = 'conectando'; S.conectandoMsg = 'Entrando na sala ' + codigo + '...'; CD.render(true);
-  var peer;
-  try { peer = new Peer(opcoesPeer()); } catch (e) { return falha('Não foi possível conectar daqui.'); }
-  Rede.peer = peer;
-  var timer = setTimeout(function () { if (S.modo !== 'cliente') falha('A sala ' + codigo + ' não respondeu. Confira o código.'); }, 15000);
-  peer.on('open', function () {
-    var conn = peer.connect(idSala(codigo), { reliable: true });
-    Rede.conn = conn;
-    conn.on('open', function () {
-      clearTimeout(timer);
-      S.modo = 'cliente'; S.souHost = false; S.rede = true; S.chat = []; S.erro = ''; S.chave = '';
-      conn.send({ t: 'entrar', nome: S.nomeOnline, token: S.token, av: S.meuAv });
-      acordar();
+  post({ acao: 'sala', sala: codigo }).then(function (r) {
+    if (!r.existe) { falha('Sala ' + codigo + ' não encontrada. Confira o código.'); return; }
+    var id = novoId();
+    S.modo = 'cliente'; S.souHost = false; S.rede = true; S.chat = []; S.erro = ''; S.chave = ''; S.semHost = false;
+    S.tela = 'conectando'; S.conectandoMsg = 'Esperando a resposta da sala ' + codigo + '...'; CD.render(true);
+    Canal.abrir(codigo, id, 0, function (de, d) { if (de === 'host') clienteMsg(d); }, function (ok, idade) {
+      var semHost = !ok || (idade != null && idade > 25);
+      if (semHost !== !!S.semHost) { S.semHost = semHost; avisoConexao(); }
     });
-    conn.on('data', clienteMsg);
-    conn.on('close', function () { if (S.modo === 'cliente' && Rede.conn === conn) falha('A conexão com a sala caiu. Toque em Entrar para voltar à partida.'); });
-  });
-  peer.on('call', function (call) { if (CD.Mic) CD.Mic.chamadaRecebida(call); else call.close(); });
-  peer.on('disconnected', function () { if (!peer.destroyed) { try { peer.reconnect(); } catch (e) {} } });
-  peer.on('error', function (e) {
-    if (S.modo === 'cliente') return;
-    clearTimeout(timer);
-    falha(e && e.type === 'peer-unavailable' ? 'Sala ' + codigo + ' não encontrada. Confira o código.' : 'Não foi possível conectar. Verifique a internet.');
-  });
+    var entrar = function () { Canal.enviar('host', { t: 'entrar', nome: S.nomeOnline, token: S.token, av: S.meuAv }); };
+    Rede.conn = { send: function (d) { Canal.enviar('host', d); }, close: function () {} };
+    entrar();
+    clearInterval(batida); batida = setInterval(entrar, 8000);
+    u.gravarLS('sessao_cli', JSON.stringify({ codigo: codigo, ts: Date.now() }));
+    acordar();
+    setTimeout(function () { if (S.modo === 'cliente' && S.tela === 'conectando') falha('A sala ' + codigo + ' não respondeu. O anfitrião pode estar sem conexão; tente de novo.'); }, 25000);
+  }, function () { falha('Não foi possível falar com o servidor de salas. Verifique a internet.'); });
+}
+/* faixa no topo quando a conexão cai: a partida não acaba, só espera */
+function avisoConexao() {
+  var el = document.getElementById('avisoRede');
+  var txt = S.modo === 'cliente' && S.semHost ? 'Sem sinal do anfitrião. A partida continua quando ele voltar.'
+    : S.modo === 'host' && S.hostSemRede ? 'Sem internet. Os outros jogadores estão esperando você voltar.' : '';
+  if (!el) { el = document.createElement('div'); el.id = 'avisoRede'; el.setAttribute('role', 'status'); document.body.appendChild(el); }
+  el.textContent = txt; el.hidden = !txt;
 }
 
 function clienteMsg(d) {
@@ -113,7 +216,7 @@ function clienteMsg(d) {
   if (d.t === 'view') aplicarView(d.v);
   else if (d.t === 'msg') receberMsg(d.m);
   else if (d.t === 'chatfull') { S.chat = Array.isArray(d.lista) ? d.lista : []; renderChat(); }
-  else if (d.t === 'erro') falha(String(d.msg || 'A sala recusou a entrada.'));
+  else if (d.t === 'erro') { u.gravarLS('sessao_cli', ''); falha(String(d.msg || 'A sala recusou a entrada.')); }
 }
 
 /* ================= anfitrião ================= */
@@ -152,7 +255,7 @@ function hostMsg(conn, d) {
   var pid = slotDaConn(conn); if (pid < 0) return;
   if (d.t === 'acao') hostAcao(pid, String(d.act || ''), d.v, d.sel);
   else if (d.t === 'chat') chatEnviar(pid, String(d.canal || ''), String(d.texto || ''));
-  else if (d.t === 'voz') { G.slots[pid].voz = !!d.on; transmitir(); }
+  else if (d.t === 'voz') { G.slots[pid].voz = !!d.on; G.slots[pid].vozPeer = String(d.peer || '').slice(0, 64); transmitir(); }
 }
 function negar(conn, msg) { try { conn.send({ t: 'erro', msg: msg }); } catch (e) {} setTimeout(function () { try { conn.close(); } catch (e) {} }, 600); }
 function hostEntrar(conn, d) {
@@ -160,8 +263,10 @@ function hostEntrar(conn, d) {
   for (i = 0; i < G.slots.length; i++) {
     s = G.slots[i];
     if (!s.bot && !s.local && s.token === token) {
-      if (s.conn && s.conn !== conn) { try { s.conn.close(); } catch (e) {} }
-      s.conn = conn; s.online = true; s.peerId = conn.peer; s.voz = false; s.chatSig = '';
+      if (s.conn === conn && s.online) return;
+      var volta = !s.online;
+      s.conn = conn; s.online = true; s.voz = false; s.chatSig = '';
+      if (volta && G.fase !== 'lobby') chatSistema('cidade', s.nome + ' voltou.');
       transmitir(); return;
     }
   }
@@ -170,7 +275,7 @@ function hostEntrar(conn, d) {
     var b = ultimoBot(); if (b < 0) { negar(conn, 'A sala está cheia (8 jogadores).'); return; }
     G.slots.splice(b, 1);
   }
-  G.slots.push({ nome: nomeUnico(nome), token: token, conn: conn, peerId: conn.peer, online: true, bot: false, local: false, av: Math.max(1, Math.min(8, Number(d.av) || 1)) });
+  G.slots.push({ nome: nomeUnico(nome), token: token, conn: conn, online: true, bot: false, local: false, av: Math.max(1, Math.min(8, Number(d.av) || 1)) });
   chatSistema('cidade', G.slots[G.slots.length - 1].nome + ' entrou na sala.');
   transmitir();
 }
@@ -194,9 +299,19 @@ function adicionarBot() {
 }
 function vivo(pid) { return !!(G.g && G.g.jogadores[pid] && G.g.jogadores[pid].vivo); }
 
+function contarPlacar() {
+  if (!G.g || G.tela !== 'fim' || G.contado) return;
+  G.contado = true; G.placar = G.placar || {};
+  G.g.jogadores.forEach(function (j) {
+    var p = G.placar[j.nome] || (G.placar[j.nome] = { j: 0, v: 0 });
+    p.j++; if ((j.papel === 'vilao') === (G.g.vencedor === 'viloes')) p.v++;
+  });
+}
 function transmitir() {
   if (!G) return;
   distribuirRostos();
+  contarPlacar();
+  salvarSessao();
   G.seq++;
   for (var i = 0; i < G.slots.length; i++) {
     var s = G.slots[i];
@@ -228,6 +343,7 @@ function sanitizar(pid) {
   g.acoes = me.papel === 'vilao' && g.acoes ? { ataque: g.acoes.ataque, protegido: null, investigado: null } : { ataque: null, protegido: null, investigado: null };
   if (g.votos) Object.keys(g.votos).forEach(function (k) { g.votos[k] = g.votos[k] == null ? null : -1; });
   if (me.papel !== 'medico') g.ultimaProtecao = null;
+  if (!fim) g.hist = [];
   return g;
 }
 function canaisVisiveis(pid) {
@@ -260,7 +376,7 @@ function viewFor(pid) {
     } else if (G.tela === 'vinganca') { msg = 'vinganca'; tela = pid === G.rev.id ? 'vinganca' : 'aguarde'; }
   }
   var pend = pendentes();
-  var hostPeer = Rede.peer && Rede.peer.id;
+  var hostPeer = Rede.peer && Rede.peer.open ? Rede.peer.id : '';
   return {
     seq: G.seq, me: pid, tela: tela, fase: G.fase, aguardeMsg: msg, esperando: pend,
     offlinePend: pend.filter(function (i) { var s = G.slots[i]; return s && !s.bot && !s.local && !s.online; }).length,
@@ -269,15 +385,17 @@ function viewFor(pid) {
     avs: G.slots.map(function (s) { return s.rosto; }),
     lobby: G.slots.map(function (s) { return { nome: s.nome, online: !!(s.bot || s.local || s.online), bot: !!s.bot }; }),
     nA: G.nA, minutos: G.minutos, vingador: G.vingador, eventos: G.eventos,
-    g: g ? sanitizar(pid) : null, rn: G.rn || null, rv: G.rv || null, rj: G.rj || null, rev: G.rev || null, pista: G.pista, carta: G.carta || null,
+    g: g ? sanitizar(pid) : null, rn: G.rn || null, rv: G.rv || null, rj: G.rj || null, rev: G.rev || null, placar: G.tela === 'fim' ? G.placar || null : null, pista: G.pista, pista2: G.pista2, carta: G.carta || null,
     inv: G.invs[pid] || null, virada: G.virada, vingou: G.vingou, fila: G.fila || null,
     total: G.total || 0, resta: restante(), chatCanais: canaisVisiveis(pid), chatPode: podeEscrever(pid),
-    vozes: G.rede ? G.slots.map(function (s, i) { var p = s.local ? hostPeer : s.peerId; return s.voz && p && (s.local || s.online) ? { pid: i, peer: p } : null; }).filter(Boolean) : []
+    vozes: G.rede ? G.slots.map(function (s, i) { var p = s.local ? hostPeer : s.vozPeer; return s.voz && p && (s.local || s.online) ? { pid: i, peer: p } : null; }).filter(Boolean) : []
   };
 }
 
 /* ---------- fluxo da partida ---------- */
 function comecarJogo() {
+  if (G.slots.length < 8) G.nA = 1;
+  G.contado = false;
   G.g = Motor.novoJogo(G.slots.map(function (s) { return s.nome; }), null, G.nA, G.vingador);
   G.fase = 'cartas'; G.tela = 'cartas';
   G.prontos = {}; G.feitos = {}; G.invs = {}; G.juri = {}; G.pulados = {}; G.revelados = {};
@@ -294,7 +412,8 @@ function abrirNoite() {
 function revelar(id, origem) { G.rev = { id: id, origem: origem }; G.virada = false; G.fase = 'publico'; G.tela = 'revelacao'; }
 function montarManha() {
   var g = G.g; G.manha = [];
-  if (G.rn && G.rn.eliminado != null && G.rev && G.rev.origem === 'noite') { G.pista = Motor.pista(g); if (G.pista != null) G.manha.push('pista'); }
+  G.pista = Motor.pista(g); if (G.pista != null) G.manha.push('pista');
+  G.pista2 = G.nA === 2 && G.pista != null ? Motor.pista(g) : null;
   if (g.evento === 'carta') { G.carta = Motor.cartaAnonima(g); if (!G.carta) g.evento = null; }
   if (g.evento && g.evento !== 'apagao') G.manha.push('evento');
   avancarManha();
@@ -346,7 +465,7 @@ function hostAcao(pid, act, v, sel) {
   if (SO_HOST[act] && pid !== 0) return;
   var g = G.g, ok = true, num = sel == null || sel === 'nenhum' ? null : Number(sel);
   switch (act) {
-    case 'nA': if (G.fase === 'lobby') G.nA = Number(v) === 2 ? 2 : 1; break;
+    case 'nA': if (G.fase === 'lobby') G.nA = Number(v) === 2 && G.slots.length >= 8 ? 2 : 1; break;
     case 'min': if (G.fase === 'lobby') G.minutos = [1, 2, 3].indexOf(Number(v)) >= 0 ? Number(v) : 2; break;
     case 'tog': if (G.fase === 'lobby' && (v === 'vingador' || v === 'eventos')) G[v] = !G[v]; break;
     case 'addBot': if (G.fase === 'lobby' && G.slots.length < MAX) adicionarBot(); break;
@@ -443,7 +562,7 @@ function aplicarView(v) {
   var vira = !mudou && v.tela === 'revelacao' && v.virada && !S.virada;
   S.me = v.me; S.avs = v.avs; S.codigo = v.codigo || S.codigo; S.hostNome = v.hostNome; S.lobby = v.lobby; S.rede = v.rede;
   S.nA = v.nA; S.minutos = v.minutos; S.vingador = v.vingador; S.eventos = v.eventos;
-  S.g = v.g; S.rn = v.rn; S.rv = v.rv; S.rj = v.rj; S.rev = v.rev; S.pista = v.pista; S.carta = v.carta; S.inv = v.inv;
+  S.g = v.g; S.rn = v.rn; S.rv = v.rv; S.rj = v.rj; S.rev = v.rev; S.pista = v.pista; S.pista2 = v.pista2; S.placar = v.placar; S.carta = v.carta; S.inv = v.inv;
   S.vingou = v.vingou; S.total = v.total; S.resta = v.resta; S.esperando = v.esperando; S.offlinePend = v.offlinePend; S.aguardeMsg = v.aguardeMsg;
   S.fase = v.fase; S.fila = v.tela === 'resultadoVoto' && v.fila ? v.fila : [v.me]; S.idx = 0;
   S.chatCanais = v.chatCanais; S.chatPode = v.chatPode; S.chave = v.chave;
@@ -479,6 +598,14 @@ function fichaJog(i, extra, cls) {
 }
 function tag(txt, cor, fg) { return '<small class="tag" style="background:' + cor + ';color:' + (fg || '#fff') + '">' + txt + '</small>'; }
 var T = CD.TELAS;
+var menuOrig = T.menu;
+T.menu = function () {
+  var r = menuOrig(), h = lerSessao('sessao_host'), c = lerSessao('sessao_cli'), x = '';
+  if (h && h.G && h.G.fase !== 'lobby' && h.G.tela !== 'fim') x = btn('retomarHost', 'Voltar para a partida da sala ' + esc(h.codigo));
+  else if (c) x = btn('retomarCli', 'Voltar para a sala ' + esc(c.codigo));
+  if (x) r[1] = r[1].replace('<div class="corpo">', '<div class="corpo"><div class="retomar"><p>Você estava numa partida.</p>' + x + '</div>');
+  return r;
+};
 T.conectando = function () {
   return ['noite', cena('noite.jpg', 'baixa') + '<div class="corpo centro"><p class="rotulo">Conexão</p><h1 tabindex="-1" class="pulsa">' + esc(S.conectandoMsg || 'Conectando...') + '</h1>' +
     '<p>Isso leva poucos segundos.</p><div class="cresce"></div>' + btn('sair', 'Cancelar', 'sec') + '</div>'];
@@ -500,7 +627,7 @@ T.lobby = function () {
     '<div><p class="rotulo" style="margin-bottom:8px">Jogadores (' + n + ' de 8)</p><div class="fichas" style="justify-content:flex-start">' + lista + '</div></div>' +
     (host ? '<div class="linha">' + btn('addBot', 'Adicionar agente', 'sec mini') + btn('rmBot', 'Remover agente', 'sec mini') + '</div>' : '') +
     ia +
-    grupo('Assassinos', seg('nA', 1, S.nA, '1 (longa)', !host) + seg('nA', 2, S.nA, '2 (curta)', !host)) +
+    grupo('Assassinos', seg('nA', 1, S.nA, '1', !host) + seg('nA', 2, S.nA, '2 (só com 8)', !host || n < 8)) +
     grupo('Tempo de debate', seg('min', 1, S.minutos, '1 min', !host) + seg('min', 2, S.minutos, '2 min', !host) + seg('min', 3, S.minutos, '3 min', !host)) +
     grupo('Extras', '<button type="button" class="seg" data-act="tog" data-v="vingador" aria-pressed="' + S.vingador + '"' + (host ? '' : ' disabled') + '>Vingador</button>' +
       '<button type="button" class="seg" data-act="tog" data-v="eventos" aria-pressed="' + S.eventos + '"' + (host ? '' : ' disabled') + '>Eventos</button>') +
@@ -548,7 +675,10 @@ var MENU = {
     S.modo = 'host'; S.souHost = true; S.rede = false; S.chat = []; S.erro = ''; S.chave = '';
     transmitir(); renderChat();
   },
+  retomarHost: retomarHost,
+  retomarCli: function () { var x = lerSessao('sessao_cli'); if (x) { S.codigo = x.codigo; entrarSala(); } else CD.render(true); },
   sair: function () {
+    u.gravarLS('sessao_host', ''); u.gravarLS('sessao_cli', '');
     if (S.souHost && G && G.rede && G.slots.length > 1) G.slots.forEach(function (s, i) { if (!s.local && !s.bot) enviarPara(i, { t: 'erro', msg: 'O anfitrião encerrou a sala.' }); });
     encerrarRede(); if (CD.IA) CD.IA.parar();
     G = null; S.avs = null; S.modo = 'local'; S.souHost = false; S.rede = false; S.erro = ''; S.tela = 'menu'; S.chat = []; S.chave = ''; S.chatAberto = false;
@@ -591,8 +721,26 @@ CD.posRender = function () {
 CD.hostAcao = function (pid, act, v, sel) { hostAcao(pid, act, v, sel); };
 CD.rede = {
   peer: function () { return Rede.peer; },
-  peerId: function () { return Rede.peer && Rede.peer.id; },
-  avisarVoz: function (on) { if (S.souHost && G) { G.slots[0].voz = on; transmitir(); } else if (Rede.conn) { try { Rede.conn.send({ t: 'voz', on: on }); } catch (e) {} } }
+  peerId: function () { return Rede.peer && Rede.peer.open ? Rede.peer.id : ''; },
+  /* a voz ainda usa conexão direta (PeerJS); só é criada quando alguém liga o microfone */
+  abrirVoz: function (pronto) {
+    if (Rede.peer && Rede.peer.open) { pronto(true); return; }
+    if (typeof Peer === 'undefined') { pronto(false); return; }
+    try { if (Rede.peer) Rede.peer.destroy(); } catch (e) {}
+    var op = { debug: 0 };
+    try { var q = new URLSearchParams(location.search).get('peer'); if (q) { var pp = q.split(':'); op = { host: pp[0], port: Number(pp[1]) || 9000, path: '/', secure: false, debug: 0 }; } } catch (e) {}
+    var p; try { p = new Peer(op); } catch (e) { pronto(false); return; }
+    Rede.peer = p;
+    var t = setTimeout(function () { pronto(false); }, 12000);
+    p.on('open', function () { clearTimeout(t); pronto(true); });
+    p.on('call', function (call) { if (CD.Mic) CD.Mic.chamadaRecebida(call); else call.close(); });
+    p.on('disconnected', function () { if (!p.destroyed) { try { p.reconnect(); } catch (e) {} } });
+    p.on('error', function () {});
+  },
+  avisarVoz: function (on) {
+    var peer = Rede.peer && Rede.peer.open ? Rede.peer.id : '';
+    if (S.souHost && G) { G.slots[0].voz = on; transmitir(); } else if (Rede.conn) { try { Rede.conn.send({ t: 'voz', on: on, peer: peer }); } catch (e) {} }
+  }
 };
 var api = {
   G: function () { return G; }, viewFor: viewFor, hostAcao: hostAcao, chatEnviar: chatEnviar, chatVisivel: chatVisivel,
