@@ -50,7 +50,9 @@ function entre(a, b) { return a + Math.random() * (b - a); }
 var SERVIDOR = 'https://br-gentle-cell-bcimgw5n-gemini.compute.c-16.us-east-1.aws.neon.tech/';
 function chaveLocal() { return (S.iaChave || '').trim(); }
 var MODELOS = ['gemini-3.5-flash-lite', 'gemini-flash-lite-latest', 'gemini-3.1-flash-lite', 'gemini-flash-latest', 'gemini-2.5-flash'];
-var Gem = { fila: [], ocupado: false, ultimo: 0, pausaAte: 0, modelo: 0, ok: 0 };
+var Gem = { fila: [], ocupado: false, ultimo: 0, pausaAte: 0, modelo: 0, ok: 0, falhas: 0 };
+/* com o Gemini funcionando, os agentes só falam pela IA (sem falas prontas); depois de 3 falhas seguidas, as falas prontas voltam */
+function iaViva() { return IA.status !== 'chave' && Gem.falhas < 3; }
 function limparJson(t) { t = String(t || '').trim(); var a = t.indexOf('{'), b = t.lastIndexOf('}'); return a >= 0 && b > a ? t.slice(a, b + 1) : t; }
 function chamar(sistema, texto) {
   if (!chaveLocal()) return chamarServidor(sistema, texto);
@@ -107,10 +109,11 @@ function proximaIA() {
   if (Date.now() > item.limite) { item.ok(null); proximaIA(); return; }
   Gem.ocupado = true; Gem.ultimo = Date.now();
   chamar(item.s, item.t).then(function (r) {
-    Gem.ocupado = false; Gem.ok++; definirStatus('ok'); item.ok(r); proximaIA();
+    Gem.ocupado = false; Gem.ok++; Gem.falhas = 0; definirStatus('ok'); item.ok(r); proximaIA();
   }, function (e) {
     Gem.ocupado = false;
     var st = e && e.status;
+    if (!(st === 404 && chaveLocal() && Gem.modelo < MODELOS.length - 1)) Gem.falhas++;
     if (st === 404 && chaveLocal() && Gem.modelo < MODELOS.length - 1) { Gem.modelo++; Gem.fila.unshift(item); proximaIA(); return; }
     if (st === 429) { Gem.pausaAte = Date.now() + 30000; definirStatus('limite'); }
     else if (st === 400 || st === 401 || st === 403) definirStatus('chave');
@@ -324,13 +327,15 @@ function compor(api, i, tipo, extra) {
   var slot = G.slots[i]; if (!slot || !slot.bot) return Promise.resolve(null);
   var v = api.viewFor(i), mem = memoria(slot);
   aprender(v, mem);
-  var sit = SITUACAO[tipo] + (tipo === 'noite' && extra != null ? ' Sua ideia: atacar ' + v.g.jogadores[extra].nome + '.' : '') + (extra && extra.texto ? ' ' + extra.nome + ' disse: "' + String(extra.texto).slice(0, 200) + '"' : '');
-  var barato = tipo === 'reacao' || tipo === 'defesaOutro';
+  var sit = SITUACAO[tipo] + (tipo === 'noite' && extra != null ? ' Sua ideia: atacar ' + v.g.jogadores[extra].nome + '.' : '') + (tipo === 'reacao' && extra ? ' A pessoa era: ' + extra + '.' : '') + (extra && extra.texto ? ' ' + extra.nome + ' disse: "' + String(extra.texto).slice(0, 200) + '"' : '');
+  var barato = !iaViva() && (tipo === 'reacao' || tipo === 'defesaOutro');
   var pedido = barato ? Promise.resolve(null) : pedirIA(sistemaPrompt(v, slot), contexto(v, api, sit), { defesa: 10000, mencionado: 15000, pergunta: 15000, acusado: 12000, noite: 25000 }[tipo] || 30000, tipo === 'defesa' || tipo === 'mencionado' || tipo === 'pergunta' || tipo === 'acusado');
   return pedido.then(function (r) {
     var G2 = api.G(); if (!G2 || G2 !== G || !G2.g) return null;
     var v2 = api.viewFor(i);
     var daIA = !!(r && typeof r.mensagem === 'string' && r.mensagem.trim());
+    /* IA no ar mas sem resposta desta vez: o agente fica quieto em vez de usar fala pronta */
+    if (!daIA && iaViva()) return null;
     var texto = daIA ? r.mensagem.trim() : falaPronta(v2, mem, tipo === 'acusado' ? 'mencionado' : tipo, extra);
     var alvo = null;
     if (r && r.suspeito) {
@@ -490,7 +495,7 @@ IA.tick = function (api) {
       var rev = v.g.jogadores[v.rev.id];
       agendar(entre(2500, 5000), function () { Ritmo.pedir(api, i, 'reacao', NOME_PAPEL[rev.papel] ? NOME_PAPEL[rev.papel].toLowerCase() : '', 1); });
     }
-    if (v.tela === 'fim' && uma(mem, k) && Math.random() < 0.2) agendar(entre(2500, 6000), function () { api.chatEnviar(i, 'cidade', sortear(F.fim), false, 'robo'); });
+    if (v.tela === 'fim' && uma(mem, k) && Math.random() < 0.2 && !iaViva()) agendar(entre(2500, 6000), function () { api.chatEnviar(i, 'cidade', sortear(F.fim), false, 'robo'); });
   });
 };
 var ACUSA = /(assassin|suspeit|culpad|mentind|mentiros|matou|vot(o|a|em|ar)\s|desconfi|saiu de casa|foi el|é el)/i;
