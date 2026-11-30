@@ -83,6 +83,17 @@
   function resolverNoite(g, rnd) {
     rnd = rnd || Math.random;
     var a = g.acoes, eliminado = null, salvo = false, bloqueado = false, revivido = null;
+    /* quem saiu de casa DE VERDADE nesta noite (para o fantasma): o médico só se protegeu alguém, policial e anjo só se usaram o poder, preso não sai */
+    var prot0 = a.protegido, preso0 = a.preso, rev0 = a.revive;
+    function saiuNoite(id) {
+      var p = g.jogadores[id].papel;
+      if (preso0 === id) return false;
+      if (p === 'vilao') return true;
+      if (p === 'medico') return prot0 != null;
+      if (p === 'policial') return preso0 != null;
+      if (p === 'anjo') return rev0 != null;
+      return false;
+    }
     var preso = a.preso != null ? g.jogadores[a.preso] : null;
     /* preso pelo policial: não age e não pode ser morto */
     if (preso && preso.papel === 'medico') a.protegido = null;
@@ -94,7 +105,7 @@
       else { g.jogadores[a.ataque].vivo = false; eliminado = a.ataque; }
     }
     if (a.revive != null && !g.jogadores[a.revive].vivo && a.revive !== eliminado) { g.jogadores[a.revive].vivo = true; revivido = a.revive; }
-    var fantasmas = (a.fant || []).map(function (f) { return { alvo: f.alvo, saiu: !!QUEM_SAI[g.jogadores[f.alvo].papel] }; });
+    var fantasmas = (a.fant || []).map(function (f) { return { alvo: f.alvo, saiu: saiuNoite(f.alvo) }; });
     g.ultimaProtecao = a.protegido; g.dia++; g.votos = {};
     if (g.evento === 'nave') { var vv = vivos(g); g.abduzido = vv.length > 3 ? vv[Math.floor(rnd() * vv.length)].id : null; if (g.abduzido == null) g.evento = null; }
     if (g.hist) g.hist.push({ t: 'noite', n: g.noite, ataque: a.ataque, protegido: a.protegido, investigado: a.investigado, morreu: eliminado, salvo: salvo, evento: g.evento, preso: a.preso, revivido: revivido, bloqueado: bloqueado, abduzido: g.abduzido, fantasmas: fantasmas });
