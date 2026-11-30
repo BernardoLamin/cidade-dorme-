@@ -1040,6 +1040,7 @@ function tvFase() {
   return [X[0], (m === 'vinganca' ? u.video('vinganca.mp4', 'vinganca_poster.jpg', '', 'loop data-som') : cena(X[1])) + '<div class="corpo centro"><p class="rotulo">' + X[2] + '</p><h1 tabindex="-1">' + X[3] + '</h1>' + foto + '<p>' + X[4] + '</p>' + cont + '</div>'];
 }
 T.tvFase = tvFase;
+CD.temTV = function () { return Object.keys(TVS).length > 0; };
 var debateMesa = T.debate;
 T.debate = function () { return S.modo === 'tv' && S.g ? tvDebate() : debateMesa(); };
 var lobbyCel = T.lobby;

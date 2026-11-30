@@ -165,8 +165,38 @@ function trilhaDaTela() {
 document.addEventListener('visibilitychange', function () { if (document.hidden) { Trilha.parar(); Trilha.modo = null; } else trilhaDaTela(); });
 function vibrar(ms) { try { if (navigator.vibrate) navigator.vibrate(ms); } catch (e) {} }
 
-/* narrador: sem voz sintética; entra aqui quando houver gravações */
-var Voz = { ligar: function () {}, falar: function () {}, calar: function () {} };
+/* narrador: falas gravadas (Gemini TTS, voz Charon) servidas pela função narra.
+   Só narra um aparelho por sala: o modo local, a TV, ou o anfitrião quando não há TV. */
+var NARRA_URL = 'https://br-gentle-cell-bcimgw5n-narra.compute.c-16.us-east-1.aws.neon.tech/?a=';
+var Voz = (function () {
+  var el = null, fila = [], liberado = false;
+  function pode() {
+    if (!Som.ligado || lerLS('narra', '1') !== '1') return false;
+    if (S.modo === 'local' || S.modo === 'tv') return true;
+    return S.modo === 'host' && !(window.CD && CD.temTV && CD.temTV());
+  }
+  function proxima() {
+    if (!fila.length || !el) return;
+    el.src = NARRA_URL + fila.shift();
+    var p = el.play(); if (p && p.catch) p.catch(function () { fila = []; });
+  }
+  return {
+    ligar: function () {
+      if (liberado) return;
+      try {
+        el = new Audio(); el.preload = 'auto'; el.onended = proxima; el.onerror = proxima;
+        el.src = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA=';
+        var p = el.play(); if (p && p.catch) p.catch(function () {});
+        liberado = true;
+      } catch (e) {}
+    },
+    falar: function (ids) {
+      if (!el || !pode()) return;
+      fila = [].concat(ids); try { el.pause(); } catch (e) {} proxima();
+    },
+    calar: function () { fila = []; if (el) try { el.pause(); } catch (e) {} }
+  };
+})();
 function somRevelacao() { if (J(S.rev.id).papel === 'vilao') Som.vitoria(); else { Som.susto(); vibrar(300); } }
 function eraTexto(j) { return j.papel === 'vilao' ? (um() ? 'era o Assassino!' : 'era um Assassino!') : PAPEIS[j.papel].era; }
 
@@ -736,7 +766,7 @@ var AO_ENTRAR = {
   ataque: function () {
     depois(900, function () { Som.passos(); });
     var fala = NARRA_ATAQUE[(S.g.noite - 1) % NARRA_ATAQUE.length];
-    Voz.falar(fala[0] + ' ' + fala[1]);
+    Voz.falar('ataque' + ((S.g.noite - 1) % NARRA_ATAQUE.length + 1));
     depois(4200, function () { texto('fala', fala[1]); if (batimento) { pararCoracao(); coracao(600); } });
     depois(9500, function () {
       if (!online()) { S.tela = 'amanhecer'; render(true); }
@@ -744,11 +774,11 @@ var AO_ENTRAR = {
     });
   },
   amanhecer: function () {
-    Voz.falar('A cidade acorda. Todos abrem os olhos... será que todos?');
+    Voz.falar('acorda');
     depois(2400, function () { texto('sus', '...será que todos?'); });
     suspense(5000, function () {
-      if (S.rn.eliminado != null) { Som.susto(); vibrar(300); clarao(); sacudir(); document.getElementById('laudo').classList.add('tremor'); Voz.falar(J(S.rn.eliminado).nome + ' foi a vítima desta noite.'); }
-      else { Som.sino(); Voz.falar('Ninguém morreu esta noite. O médico chegou a tempo.'); }
+      if (S.rn.eliminado != null) { Som.susto(); vibrar(300); clarao(); sacudir(); document.getElementById('laudo').classList.add('tremor'); Voz.falar('vitima'); }
+      else { Som.sino(); Voz.falar(S.rn.revivido != null ? 'revive' : 'salvo'); }
       if (S.rn.revivido != null) depois(900, function () { Som.vitoria(); });
       /* momento pessoal (online): quem morreu vê a própria morte; quem está vivo, que sobreviveu */
       if (online() && S.me != null && S.me >= 0 && S.g.jogadores[S.me]) {
@@ -760,11 +790,11 @@ var AO_ENTRAR = {
   revelacao: function () { coracao(700); },
   investigacao: function () { var r = S.inv && S.inv.r; if (r === 'vulto' || r === 'saiu' || r === 'assassino') { Som.porta(); vibrar(120); } else if (r === 'quieto' || r === 'ficou' || r === 'naoassassino') Som.sino(); },
   acao: function () { var j = online() ? S.g.jogadores[S.me] : atual(); if (j && j.papel === 'vilao' && j.vivo) { coracao(1100); vibrar([40, 60, 40]); } },
-  pista: function () { suspense(3000, function () { Som.sino(); Voz.falar('Acharam uma pista. ' + J(S.pista).nome + ' tem um álibi.'); }); },
+  pista: function () { suspense(3000, function () { Som.sino(); Voz.falar(['pista', 'pista' + ((S.g.dia - 1) % NARRA_PISTA.length + 1)]); }); },
   evento: function () { if (S.g.evento === 'tempestade') depois(400, function () { Som.trovao(); vibrar([60, 80, 200]); }); if (S.g.evento === 'nave') depois(600, function () { Som.tom(180, 2.5, 'sine', 0.15, 0, 900); });
-    suspense(2600, function () { Som.martelo(); Voz.falar(EVENTOS[S.g.evento][0] + '. ' + EVENTOS[S.g.evento][1]); }); },
-  vinganca: function () { coracao(600); Voz.falar(J(S.rev.id).nome + ' não vai sozinho. Escolha quem cai com você.'); },
-  noiteIntro: function () { if (S.g.evento === 'apagao') { Som.apagar(); vibrar([80, 120, 80]); } Voz.falar('Noite ' + S.g.noite + '. A cidade dorme. ' + NARRA_NOITE[Math.min(S.g.noite, NARRA_NOITE.length) - 1] + (S.g.evento === 'apagao' ? ' Apagão. ' + EVENTOS.apagao[1] : '')); },
+    suspense(2600, function () { Som.martelo(); Voz.falar('ev_' + S.g.evento); }); },
+  vinganca: function () { coracao(600); Voz.falar('vinganca'); },
+  noiteIntro: function () { if (S.g.evento === 'apagao') { Som.apagar(); vibrar([80, 120, 80]); } Voz.falar(['noite', 'noite' + Math.min(S.g.noite, NARRA_NOITE.length)].concat(S.g.evento === 'apagao' ? ['ev_apagao'] : [])); },
   debate: ligarRelogio,
   defesa: ligarRelogio,
   resultadoVoto: function () {
@@ -778,11 +808,11 @@ var AO_ENTRAR = {
       h.textContent = r.acusado != null ? J(r.acusado).nome + ' vai a julgamento' : (r.empate ? 'Empate: ninguém é julgado' : 'Ninguém foi acusado');
       mostrar();
       if (r.acusado != null) Som.martelo(); else Som.apito();
-      Voz.falar(h.textContent);
     });
   },
   veredito: function () {
     var r = S.rj, ordem = [], i, t = 1200;
+    Voz.falar('decide');
     for (i = 0; i < Math.max(r.sim, r.nao); i++) { if (i < r.sim) ordem.push('pSim'); if (i < r.nao) ordem.push('pNao'); }
     coracao(700);
     ordem.forEach(function (id) {
@@ -798,7 +828,7 @@ var AO_ENTRAR = {
       if (r.culpado && online() && S.rv && S.rv.acusado === S.me) depois(1500, function () { momento('condenado'); }); h.style.color = r.culpado ? '#b3141c' : '#146b34'; h.style.fontSize = '44px';
       mostrar();
       if (r.culpado) { Som.martelo(); vibrar(300); clarao(); document.getElementById('reu').classList.add('tremor'); } else Som.sino();
-      Voz.falar(r.culpado ? 'Culpado!' : 'Absolvido.');
+      Voz.falar(r.culpado ? 'culpado' : 'absolvido');
     });
   },
   fim: function () {
@@ -807,7 +837,7 @@ var AO_ENTRAR = {
       S.placar = S.placar || {};
       S.g.jogadores.forEach(function (j) { var p = S.placar[j.nome] || (S.placar[j.nome] = { j: 0, v: 0 }); p.j++; if (venceu(j, S.g.vencedor)) p.v++; });
       render(false);
-    } if (S.g.vencedor === 'cidadaos') Som.vitoria(); Voz.falar(S.g.vencedor === 'cidadaos' ? 'A cidade venceu!' : (um() ? 'O assassino venceu.' : 'Os assassinos venceram.')); }
+    } if (S.g.vencedor === 'cidadaos') Som.vitoria(); Voz.falar(S.g.vencedor === 'cidadaos' ? 'v_cidade' : S.g.vencedor === 'bobo' ? 'v_bobo' : (um() ? 'v_assassino' : 'v_assassinos')); }
 };
 function render(mudou) {
   limpar();
