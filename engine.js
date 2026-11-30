@@ -23,7 +23,7 @@
     embaralhar(papeis, rnd);
     return {
       jogadores: nomes.map(function (nome, i) { return { id: i, nome: nome, papel: papeis[i], vivo: true }; }),
-      noite: 0, dia: 0, ultimaProtecao: null, acoes: null, votos: null, vencedor: null, alibis: [], evento: null, ultimoEvento: null, hist: [], anjoUsou: false, policialUsou: false, abduzido: null
+      noite: 0, dia: 0, ultimaProtecao: null, acoes: null, votos: null, vencedor: null, alibis: [], evento: null, ultimoEvento: null, hist: [], anjoUsou: false, policialUsou: false, abduzido: null, fantUsou: {}
     };
   }
   function vivos(g) { return g.jogadores.filter(function (j) { return j.vivo; }); }
@@ -32,6 +32,7 @@
   }
   function alvos(g, id) {
     var eu = g.jogadores[id];
+    if (!eu.vivo) return vivos(g);
     if (eu.papel === 'anjo') return g.anjoUsou ? [] : g.jogadores.filter(function (j) { return !j.vivo; });
     if (eu.papel === 'policial' && g.policialUsou) return [];
     return vivos(g).filter(function (j) {
@@ -42,11 +43,13 @@
   }
   var EVENTOS = ['apagao', 'tempestade', 'carta', 'furia', 'nave', 'lua', 'festa', 'testemunha'];
   /* papéis com ação opcional: podem passar a noite sem agir */
-  function opcional(g, id) { var p = g.jogadores[id].papel; return p === 'anjo' || p === 'policial'; }
+  function opcional(g, id) { var j = g.jogadores[id], p = j.papel; return !j.vivo || p === 'anjo' || p === 'policial'; }
+  /* fantasma: quem morreu pode voltar UMA noite para acompanhar alguém; de manhã a cidade recebe o que ele viu, sem saber quem é */
+  function fantasmaPode(g, id) { var j = g.jogadores[id]; return !!j && !j.vivo && !(g.fantUsou || {})[id]; }
   /* eventos: a partir da 2a noite, 65% de chance; nunca o mesmo duas vezes seguidas */
   function iniciarNoite(g, rnd, comEventos, semSegredo) {
     rnd = rnd || Math.random;
-    g.noite++; g.acoes = { ataque: null, protegido: null, investigado: null, preso: null, revive: null }; g.evento = null; g.abduzido = null;
+    g.noite++; g.acoes = { ataque: null, protegido: null, investigado: null, preso: null, revive: null, fant: [] }; g.evento = null; g.abduzido = null;
     if (comEventos && g.noite >= 2 && rnd() < 0.65) {
       var op = EVENTOS.filter(function (e) { return e !== g.ultimoEvento && !(semSegredo && e === 'testemunha'); });
       g.evento = g.ultimoEvento = op[Math.floor(rnd() * op.length)];
@@ -54,10 +57,15 @@
   }
   function agir(g, id, alvo) {
     var p = g.jogadores[id].papel;
+    if (!g.jogadores[id].vivo) {
+      if (alvo != null && fantasmaPode(g, id)) { g.fantUsou = g.fantUsou || {}; g.fantUsou[id] = true; (g.acoes.fant || (g.acoes.fant = [])).push({ de: id, alvo: alvo }); }
+      return null;
+    }
     if (p === 'vilao') g.acoes.ataque = alvo;
     else if (p === 'medico') { if (g.evento !== 'apagao') g.acoes.protegido = alvo; }
     else if (p === 'policial') { if (alvo != null) { g.acoes.preso = alvo; g.policialUsou = true; } }
     else if (p === 'anjo') { if (alvo != null && !g.jogadores[alvo].vivo) { g.acoes.revive = alvo; g.anjoUsou = true; } }
+    else if (p === 'inocente' || p === 'vingador' || p === 'bobo') { if (alvo != null) return espiar(g, alvo, Math.random); }
     else if (p === 'investigador') {
       g.acoes.investigado = alvo;
       /* lua de sangue: o investigador vê a verdade inteira */
@@ -86,11 +94,20 @@
       else { g.jogadores[a.ataque].vivo = false; eliminado = a.ataque; }
     }
     if (a.revive != null && !g.jogadores[a.revive].vivo && a.revive !== eliminado) { g.jogadores[a.revive].vivo = true; revivido = a.revive; }
+    var fantasmas = (a.fant || []).map(function (f) { return { alvo: f.alvo, saiu: !!QUEM_SAI[g.jogadores[f.alvo].papel] }; });
     g.ultimaProtecao = a.protegido; g.dia++; g.votos = {};
     if (g.evento === 'nave') { var vv = vivos(g); g.abduzido = vv.length > 3 ? vv[Math.floor(rnd() * vv.length)].id : null; if (g.abduzido == null) g.evento = null; }
-    if (g.hist) g.hist.push({ t: 'noite', n: g.noite, ataque: a.ataque, protegido: a.protegido, investigado: a.investigado, morreu: eliminado, salvo: salvo, evento: g.evento, preso: a.preso, revivido: revivido, bloqueado: bloqueado, abduzido: g.abduzido });
+    if (g.hist) g.hist.push({ t: 'noite', n: g.noite, ataque: a.ataque, protegido: a.protegido, investigado: a.investigado, morreu: eliminado, salvo: salvo, evento: g.evento, preso: a.preso, revivido: revivido, bloqueado: bloqueado, abduzido: g.abduzido, fantasmas: fantasmas });
     checarVitoria(g);
-    return { eliminado: eliminado, salvo: salvo, preso: a.preso, revivido: revivido };
+    return { eliminado: eliminado, salvo: salvo, preso: a.preso, revivido: revivido, fantasmas: fantasmas };
+  }
+  /* espiar pela janela (quem não age à noite): pista fraca e incerta.
+     Saiu de casa: 55% vulto, 35% escuro, 10% quieto. Ficou: 55% quieto, 35% escuro, 10% vulto. */
+  function espiar(g, alvo, rnd) {
+    var x = rnd(), saiu = !!QUEM_SAI[g.jogadores[alvo].papel];
+    if (x < 0.35) return 'escuro';
+    if (x < 0.9) return saiu ? 'vulto' : 'quieto';
+    return saiu ? 'quieto' : 'vulto';
   }
   /* testemunha: alguém (não assassino) viu uma pessoa em casa; 75% de chance de ser verdade */
   function testemunha(g, rnd) {
@@ -148,6 +165,6 @@
     return embaralhar([ass[Math.floor(rnd() * ass.length)].id, outros[0].id, outros[1].id], rnd);
   }
   var api = { novoJogo: novoJogo, vivos: vivos, parceiro: parceiro, alvos: alvos, iniciarNoite: iniciarNoite, agir: agir,
-    resolverNoite: resolverNoite, votar: votar, testemunha: testemunha, podeVotar: podeVotar, opcional: opcional, EXTRAS: EXTRAS, apurarAcusacao: apurarAcusacao, julgar: julgar, pista: pista, vingar: vingar, cartaAnonima: cartaAnonima, checarVitoria: checarVitoria, embaralhar: embaralhar };
+    resolverNoite: resolverNoite, votar: votar, testemunha: testemunha, podeVotar: podeVotar, opcional: opcional, fantasmaPode: fantasmaPode, EXTRAS: EXTRAS, apurarAcusacao: apurarAcusacao, julgar: julgar, pista: pista, vingar: vingar, cartaAnonima: cartaAnonima, checarVitoria: checarVitoria, embaralhar: embaralhar };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Motor = api;
 })(this);

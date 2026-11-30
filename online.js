@@ -352,7 +352,7 @@ function pendentes() {
   var r = [], g = G.g;
   if (!g) return r;
   if (G.fase === 'cartas') G.slots.forEach(function (s, i) { if (!G.prontos[i]) r.push(i); });
-  else if (G.fase === 'noite') Motor.vivos(g).forEach(function (j) { if (!G.feitos[j.id]) r.push(j.id); });
+  else if (G.fase === 'noite') g.jogadores.forEach(function (j) { if ((j.vivo || (G.fantasmasNoite || {})[j.id]) && !G.feitos[j.id]) r.push(j.id); });
   else if (G.fase === 'voto') Motor.vivos(g).forEach(function (j) { if (!G.feitos[j.id] && Motor.podeVotar(g, j.id)) r.push(j.id); });
   else if (G.fase === 'juri') Motor.vivos(g).forEach(function (j) { if (j.id !== G.rv.acusado && !(j.id in G.juri) && !G.pulados[j.id] && Motor.podeVotar(g, j.id)) r.push(j.id); });
   else if (G.tela === 'vinganca') r.push(G.rev.id);
@@ -392,7 +392,7 @@ function viewFor(pid) {
   var g = G.g, me = g ? g.jogadores[pid] : null, tela = G.tela, msg = '';
   if (g && me) {
     if (G.fase === 'cartas') { msg = 'cartas'; tela = G.prontos[pid] ? 'aguarde' : 'carta'; }
-    else if (G.fase === 'noite') { msg = 'noite'; tela = !me.vivo ? 'espera' : (G.invs[pid] && !G.invs[pid].visto) ? 'investigacao' : G.feitos[pid] ? 'aguarde' : 'acao'; }
+    else if (G.fase === 'noite') { msg = 'noite'; tela = !me.vivo ? (Motor.fantasmaPode(g, pid) ? (G.feitos[pid] ? 'aguarde' : 'acao') : 'espera') : (G.invs[pid] && !G.invs[pid].visto) ? 'investigacao' : G.feitos[pid] ? 'aguarde' : 'acao'; }
     else if (G.fase === 'voto') { msg = g.abduzido === pid ? 'abduzido' : 'voto'; tela = !me.vivo ? 'espera' : (G.feitos[pid] || g.abduzido === pid) ? 'aguarde' : 'voto'; }
     else if (G.fase === 'juri') {
       msg = pid === G.rv.acusado ? 'reu' : 'juri';
@@ -433,6 +433,7 @@ function comecarJogo() {
 function abrirNoite() {
   Motor.iniciarNoite(G.g, null, G.eventos);
   G.fase = 'publico'; G.tela = 'noiteIntro'; G.feitos = {}; G.invs = {};
+  G.fantasmasNoite = {}; G.g.jogadores.forEach(function (j) { if (Motor.fantasmaPode(G.g, j.id)) G.fantasmasNoite[j.id] = true; });
   chatSistema('cidade', 'A noite ' + G.g.noite + ' caiu. O chat da cidade fecha até o amanhecer.');
 }
 /* com 'revelar carta' desligado, a carta de quem morre só aparece no fim */
@@ -471,6 +472,7 @@ function checarFase() {
   if (G.fase === 'cartas') abrirNoite();
   else if (G.fase === 'noite') {
     G.rn = Motor.resolverNoite(G.g); G.fase = 'publico'; G.tela = 'ataque';
+    (G.rn.fantasmas || []).forEach(function (f) { chatSistema('cidade', 'Recado do além: um fantasma acompanhou ' + nomeSlot(f.alvo) + ' esta noite e ' + (f.saiu ? 'viu a pessoa SAIR de casa.' : 'a pessoa não saiu de casa.')); });
     if (G.rn.revivido != null && G.revelar !== false) G.revelados[G.rn.revivido] = true;
   } else if (G.fase === 'voto') {
     G.fila = Motor.vivos(G.g).map(function (j) { return j.id; });
@@ -517,7 +519,7 @@ function hostAcao(pid, act, v, sel) {
     case 'pronto': if (G.fase === 'cartas' && !G.prontos[pid]) { G.prontos[pid] = true; checarFase(); } break;
     case 'iniciarNoite': if (G.tela === 'noiteIntro') { G.fase = 'noite'; G.tela = 'noite'; G.feitos = {}; G.invs = {}; } break;
     case 'agir':
-      if (G.fase === 'noite' && vivo(pid) && !G.feitos[pid] && !G.invs[pid] && (num == null ? Motor.opcional(g, pid) || !Motor.alvos(g, pid).length : alvoValido(pid, num))) {
+      if (G.fase === 'noite' && (vivo(pid) || Motor.fantasmaPode(g, pid)) && !G.feitos[pid] && !G.invs[pid] && (num == null ? Motor.opcional(g, pid) || !Motor.alvos(g, pid).length : alvoValido(pid, num))) {
         var r = Motor.agir(g, pid, num);
         if (r) G.invs[pid] = { alvo: num, r: r, visto: false }; else G.feitos[pid] = true;
         checarFase();
@@ -910,9 +912,9 @@ function mesaHtml() {
 /* debate simples (sem mesa): fichas com álibi e fantasmas; mortos podem assombrar */
 function fichasHtml() {
   var g = S.g, eu = g.jogadores[S.me], M = S.mesa || {}, fant = M.fant || {}, usei = M.fantUsou && M.fantUsou[S.me + ':' + g.dia];
-  var fantasma = eu && !eu.vivo && !usei;
+  var fantasma = false;
   var h = '';
-  if (eu && !eu.vivo) h += '<div class="fantbox"><img src="assets/carta_fantasma.jpg" alt=""><div><b>Você é um fantasma</b><p>' + (usei ? 'Você já assombrou alguém hoje. Volte amanhã.' : 'Toque em um vivo para assombrar. Ninguém sabe quem foi. Uma vez por dia.') + '</p></div></div>';
+  if (eu && !eu.vivo) h += '<div class="fantbox"><img src="assets/carta_fantasma.jpg" alt=""><div><b>Você é um fantasma</b><p>' + (Motor.fantasmaPode(g, S.me) ? 'Acompanhe o debate. Uma vez na partida, à noite, você pode voltar e acompanhar alguém. A cidade recebe o que você viu, sem saber quem foi.' : 'Você já voltou do além. Agora só observa.') + '</p></div></div>';
   if (S.testemunho && eu && eu.vivo) h += '<div class="testbox"><b>Só você vê:</b> ontem à noite você viu ' + esc(pessoaNome(S.testemunho.alvo)) + (S.testemunho.emCasa ? ' em casa.' : ' saindo de casa.') + ' (pode ter se enganado)</div>';
   h += '<div class="fichas">' + g.jogadores.map(function (j) {
     var tags = (j.vivo && g.alibis.indexOf(j.id) >= 0 ? '<small class="tag">álibi</small>' : '') + (fant[j.id] ? '<small class="tag fant">assombrado' + (fant[j.id] > 1 ? ' ×' + fant[j.id] : '') + '</small>' : '') + (g.abduzido === j.id ? '<small class="tag diz">na nave</small>' : '');
