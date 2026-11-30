@@ -172,6 +172,13 @@ function eraTexto(j) { return j.papel === 'vilao' ? (um() ? 'era o Assassino!' :
 
 function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
 function av(id, cls) { var n = (S.avs && S.avs[id]) || (id % 8) + 1; return '<img class="av ' + (cls || '') + '" src="' + A + 'avatar_' + n + '.jpg" alt="">'; }
+/* rostos com expressão: usa a versão que existir (pavor → medo → normal) */
+var EXPR = { 1: { medo: 1, pavor: 1 }, 2: { medo: 1 } };
+function avE(id, cls, expr) {
+  var n = (S.avs && S.avs[id]) || (id % 8) + 1, e = EXPR[n] || {};
+  var usar = e[expr] ? expr : (expr === 'pavor' && e.medo ? 'medo' : null);
+  return usar ? '<img class="av ' + (cls || '') + '" src="' + A + 'avatar_' + n + '_' + usar + '.jpg" alt="">' : av(id, cls);
+}
 function J(id) { return S.g.jogadores[id]; }
 function atual() { return J(S.fila[S.idx]); }
 function temAlibi(id) { return S.g.alibis.indexOf(id) >= 0; }
@@ -473,7 +480,7 @@ var TELAS = {
   },
   amanhecer: function () {
     var r = S.rn, n = Motor.vivos(S.g).length, card;
-    if (r.eliminado != null) card = '<div class="cartao revela" id="laudo">' + av(r.eliminado, 'g fora') + '<h2 style="color:#b3141c">' + esc(J(r.eliminado).nome) + ' foi a vítima desta noite</h2><p>' + ((online() ? S.revelar !== false : S.revelar) ? 'Mas quem era essa pessoa, afinal?' : 'O papel de quem morre só será revelado no fim da partida.') + '</p></div>';
+    if (r.eliminado != null) card = '<div class="cartao revela" id="laudo">' + avE(r.eliminado, 'g', 'pavor') + '<h2 style="color:#b3141c">' + esc(J(r.eliminado).nome) + ' foi a vítima desta noite</h2><p>' + ((online() ? S.revelar !== false : S.revelar) ? 'Mas quem era essa pessoa, afinal?' : 'O papel de quem morre só será revelado no fim da partida.') + '</p></div>';
     else card = '<div class="cartao revela" id="laudo"><img class="ico" src="' + A + 'protegido.svg" alt=""><h2 style="color:#146b34">Ninguém morreu esta noite</h2><p>' + (S.g.evento === 'festa' ? 'Com a cidade inteira na rua, ninguém teve coragem de atacar.' : 'Alguém chegou a tempo... ou algo deu errado para quem mata.') + '</p></div>';
     if (r.revivido != null) card += '<div class="cartao revela milagre">' + av(r.revivido, 'g') + '<h2 style="color:#b8860b">' + esc(J(r.revivido).nome) + ' voltou dos mortos!</h2><p>Uma luz dourada cruzou a cidade. O anjo apareceu esta noite.</p></div>';
     (r.fantasmas || []).forEach(function (f) {
@@ -557,7 +564,7 @@ var TELAS = {
   },
   defesa: function () {
     var j = J(S.rv.acusado);
-    return ['dia', cena('dia.jpg', 'baixa') + '<div class="corpo centro"><p class="rotulo">Dia ' + S.g.dia + ' · julgamento</p><h1 tabindex="-1" id="chamada">A defesa de ' + esc(j.nome) + '</h1>' + av(j.id, 'g') +
+    return ['dia', cena('dia.jpg', 'baixa') + '<div class="corpo centro"><p class="rotulo">Dia ' + S.g.dia + ' · julgamento</p><h1 tabindex="-1" id="chamada">A defesa de ' + esc(j.nome) + '</h1>' + avE(j.id, 'g', 'medo') +
       '<span class="relogio" id="relogio" role="timer" style="color:var(--fg)"></span><div class="barra"><i id="barra"></i></div>' +
       '<p>' + esc(j.nome) + ' tem 20 segundos para convencer a cidade. Ninguém interrompe.</p><div class="cresce"></div>' + btn('irJulgar', 'Votar a sentença') + '</div>'];
   },
@@ -572,7 +579,7 @@ var TELAS = {
   veredito: function () {
     var reu = J(S.rv.acusado), r = S.rj;
     return ['dia', cena('dia.jpg', 'baixa') + '<div class="corpo centro"><p class="rotulo">Dia ' + S.g.dia + ' · sentença</p><h1 tabindex="-1" id="veredito" class="pulsa">A cidade decide...</h1>' +
-      '<div id="reu">' + av(reu.id, 'g') + '</div>' +
+      '<div id="reu">' + avE(reu.id, 'g', 'medo') + '</div>' +
       '<div class="placar"><div style="--cor:#b3141c"><b id="pSim">0</b>Culpado</div><div style="--cor:#146b34"><b id="pNao">0</b>Inocente</div></div>' +
       '<p class="revela" style="color:var(--fg);font-size:18px">' + (r.culpado ? esc(reu.nome) + ' vai sair da cidade.' : esc(reu.nome) + ' fica. Mas a dúvida também.') + '</p><div class="cresce"></div>' +
       (r.culpado ? btn('aposVeredito', 'Descobrir quem era', 'revela') : btn('aposVeredito', 'Anoitecer', 'revela')) + '</div>'];
@@ -822,7 +829,7 @@ var CD = window.CD = {
   S: S, render: render, TELAS: TELAS, ACOES: ACOES, AO_ENTRAR: AO_ENTRAR, SEM_SOM: SEM_SOM, Som: Som,
   PAPEIS: PAPEIS, EVENTOS: EVENTOS, NARRA_NOITE: NARRA_NOITE, NARRA_PISTA: NARRA_PISTA,
   u: { esc: esc, av: av, cena: cena, video: video, btn: btn, J: J, depois: depois, coracao: coracao, pararCoracao: pararCoracao,
-    mostrar: mostrar, texto: texto, venceu: venceu, festaCena: festaCena, vibrar: vibrar, somRevelacao: somRevelacao, eraTexto: eraTexto, lerLS: lerLS, gravarLS: gravarLS, online: online, um: um, limpar: limpar }
+    mostrar: mostrar, texto: texto, avE: avE, venceu: venceu, festaCena: festaCena, vibrar: vibrar, somRevelacao: somRevelacao, eraTexto: eraTexto, lerLS: lerLS, gravarLS: gravarLS, online: online, um: um, limpar: limpar }
 };
 window.__S = S;
 /* guarda as imagens já carregadas na memória: a carta não pisca em branco ao virar nem ao trocar de tela */

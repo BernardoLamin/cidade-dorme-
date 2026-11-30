@@ -1036,7 +1036,7 @@ function tvFase() {
     juri: ['dia', 'dia.jpg', 'Julgamento', S.rv && S.rv.acusado != null ? esc(nomeDe(S.rv.acusado)) + ' no banco dos réus' : 'Julgamento', 'Culpado ou inocente? Votem pelo celular. O voto é secreto.'],
     vinganca: ['noite', 'noite.jpg', 'A vingança', S.rev ? esc(nomeDe(S.rev.id)) + ' não vai sozinho' : 'A vingança', 'O vingador está escolhendo quem leva junto...']
   }[m] || ['noite', 'noite.jpg', '', 'Aguarde', ''];
-  var foto = m === 'juri' && S.rv && S.rv.acusado != null ? av(S.rv.acusado, 'g') : m === 'vinganca' && S.rev ? av(S.rev.id, 'g') : '';
+  var foto = m === 'juri' && S.rv && S.rv.acusado != null ? u.avE(S.rv.acusado, 'g', 'medo') : m === 'vinganca' && S.rev ? av(S.rev.id, 'g') : '';
   return [X[0], cena(X[1]) + '<div class="corpo centro"><p class="rotulo">' + X[2] + '</p><h1 tabindex="-1">' + X[3] + '</h1>' + foto + '<p>' + X[4] + '</p>' + cont + '</div>'];
 }
 T.tvFase = tvFase;
