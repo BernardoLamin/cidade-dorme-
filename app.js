@@ -292,6 +292,13 @@ function textoAposMorte(senao) { return S.ultimasOn !== false ? 'Ouvir as últim
 /* dupla de investigadores */
 function parceiroInv(id) { return S.g.jogadores.filter(function (x) { return x.papel === 'investigador' && x.id !== id; })[0] || null; }
 var R_INV = { saiu: 'saiu de casa', ficou: 'ficou em casa', assassino: 'É ASSASSINO', naoassassino: 'não é assassino' };
+/* o que você viu ao vigiar a casa atacada: só você sabe (anotações pessoais) */
+var VISTO = { chapeu: 'usava chapéu, boné ou gorro', capuz: 'vestia moletom com capuz', grisalho: 'tinha cabelo grisalho', barba: 'tinha barba', pescoco: 'tinha algo no pescoço (cachecol, fones ou gola alta)', comprido: 'tinha cabelo comprido', jaqueta: 'usava jaqueta', colorido: 'vestia roupa colorida' };
+function textoVisao(v) { return v.traco ? 'Quem chegou na casa de ' + esc(J(v.alvo).nome) + ' ' + VISTO[v.traco] + '. Bate com: ' + v.quem.map(function (id) { return esc(J(id).nome); }).join(', ') + '.' : 'Você viu um vulto chegar na casa de ' + esc(J(v.alvo).nome) + ', mas estava escuro demais.'; }
+function anotacoesHtml(eu) {
+  var vs = ((S.g && S.g.visoes) || []).filter(function (v) { return v.de === eu; }); if (!vs.length) return '';
+  return '<span class="caderno anot"><b>Suas anotações</b>' + vs.map(function (v) { return '<span>Noite ' + v.n + ' · ' + textoVisao(v) + '</span>'; }).join('') + '<small>Só você sabe disso. Se contar, o assassino descobre que você viu.</small></span>';
+}
 function cadernoHtml() {
   var c = (S.g && S.g.caderno) || []; if (!c.length || !Motor.dupla(S.g)) return '';
   return '<span class="caderno"><b>Caderno da investigação</b>' + c.map(function (e) {
@@ -383,7 +390,7 @@ function opcoes(lista) {
 /* ---------- fluxo ---------- */
 function comecar() {
   var nomes = S.nomes.slice(0, S.n).map(function (x, i) { return x.trim() || 'Jogador ' + (i + 1); });
-  S.g = Motor.novoJogo(nomes, null, S.nA, S.vingador, S.inv2 !== false); S.g.semFant = S.fantOn === false; S.vingou = false; S.sel = undefined;
+  S.g = Motor.novoJogo(nomes, null, S.nA, S.vingador, S.inv2 !== false); S.g.rostos = S.g.jogadores.map(function (j) { return rostoDe(j.id); }); S.g.semFant = S.fantOn === false; S.vingou = false; S.sel = undefined;
   S.fase = 'revelar'; S.fila = S.g.jogadores.map(function (j) { return j.id; }); S.idx = 0; S.tela = 'passar';
 }
 function abrirNoite() {
@@ -608,7 +615,7 @@ var TELAS = {
         (j.papel === 'vingador' ? ' Sua hora chega se tentarem te eliminar.' : '');
     }
     var alvo = S.sel != null ? ' ' + esc(J(S.sel).nome) : '';
-    return ['noite', (j.papel === 'vilao' && j.vivo ? '<div class="vinheta" aria-hidden="true"></div>' : '') + '<div class="corpo" style="padding-top:30px"><p class="rotulo">Noite ' + g.noite + ' · só ' + esc(j.nome) + ' vê</p><h1 tabindex="-1">' + titulo + '</h1><p>' + dica + '</p>' +
+    return ['noite', (j.papel === 'vilao' && j.vivo ? '<div class="vinheta" aria-hidden="true"></div>' : '') + '<div class="corpo" style="padding-top:30px"><p class="rotulo">Noite ' + g.noite + ' · só ' + esc(j.nome) + ' vê</p><h1 tabindex="-1">' + titulo + '</h1><p>' + dica + '</p>' + (j.papel !== 'vilao' ? anotacoesHtml(j.id) : '') +
       '<div class="grade">' + opcoes(Motor.alvos(g, j.id)) + (Motor.opcional(g, j.id) ? '<button type="button" class="op larga" data-act="sel" data-v="nenhum" aria-pressed="' + (S.sel === null) + '">' + (j.vivo ? 'Não usar esta noite' : 'Ficar em paz esta noite') + '</button>' : '') + '</div><div class="cresce"></div>' +
       '<button type="button" class="btn" data-act="agir"' + ((Motor.opcional(g, j.id) ? S.sel === undefined : S.sel == null) ? ' disabled' : '') + '>' + (rotulo === 'Confirmar' || S.sel === null ? 'Confirmar' : rotulo + alvo) + '</button></div>'];
   },
@@ -643,6 +650,9 @@ var TELAS = {
     if (r.eliminado != null) card = '<div class="cartao revela" id="laudo">' + avE(r.eliminado, 'g', 'pavor') + '<h2 style="color:#b3141c">' + esc(J(r.eliminado).nome) + ' foi a vítima desta noite</h2><p>' + ((online() ? S.revelar !== false : S.revelar) ? 'Mas quem era essa pessoa, afinal?' : 'O papel de quem morre só será revelado no fim da partida.') + '</p></div>';
     else card = '<div class="cartao revela" id="laudo"><img class="ico" src="' + A + 'protegido.svg" alt=""><h2 style="color:#146b34">Ninguém morreu esta noite</h2><p>' + (S.g.evento === 'festa' ? 'Com a cidade inteira na rua, ninguém teve coragem de atacar.' : 'Alguém chegou a tempo... ou algo deu errado para quem mata.') + '</p></div>';
     if (r.revivido != null) card += '<div class="cartao revela milagre">' + av(r.revivido, 'g') + '<h2 style="color:#b8860b">' + esc(J(r.revivido).nome) + ' voltou dos mortos!</h2><p>Uma luz dourada cruzou a cidade. O anjo apareceu esta noite. ' + (J(r.revivido).atacado ? 'Quem foi atacado à noite não é assassino. ' : '') + 'Hoje, ' + esc(J(r.revivido).nome) + ' não pode ser acusado.</p></div>';
+    if (online()) ((S.g.visoes) || []).filter(function (v) { return v.de === S.me && v.n === S.g.noite; }).forEach(function (v) {
+      card += '<div class="cartao revela visao"><div><h2>Você estava de olho</h2><p>' + textoVisao(v) + '</p><p class="aviso">Só você vê isto. Anote e decida se vale contar.</p></div></div>';
+    });
     (r.fantasmas || []).forEach(function (f) {
       card += '<div class="cartao revela fantmsg"><img src="' + A + 'carta_fantasma.jpg" alt=""><div><h2>Um recado do além</h2><p>Um fantasma voltou esta noite e acompanhou <b>' + esc(J(f.alvo).nome) + '</b>: ' + (f.saiu ? 'viu a pessoa <b>SAIR de casa</b> no escuro.' : 'a pessoa <b>não saiu de casa</b>.') + '</p></div></div>';
     });
@@ -1061,7 +1071,7 @@ var CD = window.CD = {
   S: S, Voz: Voz, render: render, TELAS: TELAS, ACOES: ACOES, AO_ENTRAR: AO_ENTRAR, SEM_SOM: SEM_SOM, Som: Som,
   PAPEIS: PAPEIS, EVENTOS: EVENTOS, NARRA_NOITE: NARRA_NOITE, NARRA_PISTA: NARRA_PISTA,
   u: { esc: esc, av: av, cena: cena, video: video, btn: btn, J: J, depois: depois, coracao: coracao, pararCoracao: pararCoracao,
-    mostrar: mostrar, texto: texto, avE: avE, cenaFx: cenaFx, cadernoHtml: cadernoHtml, parceiroInv: parceiroInv, regrasPartidaHtml: regrasPartidaHtml, salvarRegras: salvarRegras, REGRAS_PARTIDA: REGRAS_PARTIDA, rotDia: rotDia, avisoDuelo: avisoDuelo, venceu: venceu, festaCena: festaCena, vibrar: vibrar, somRevelacao: somRevelacao, eraTexto: eraTexto, lerLS: lerLS, gravarLS: gravarLS, online: online, um: um, limpar: limpar }
+    mostrar: mostrar, texto: texto, avE: avE, anotacoesHtml: anotacoesHtml, textoVisao: textoVisao, cenaFx: cenaFx, cadernoHtml: cadernoHtml, parceiroInv: parceiroInv, regrasPartidaHtml: regrasPartidaHtml, salvarRegras: salvarRegras, REGRAS_PARTIDA: REGRAS_PARTIDA, rotDia: rotDia, avisoDuelo: avisoDuelo, venceu: venceu, festaCena: festaCena, vibrar: vibrar, somRevelacao: somRevelacao, eraTexto: eraTexto, lerLS: lerLS, gravarLS: gravarLS, online: online, um: um, limpar: limpar }
 };
 window.__S = S;
 /* guarda as imagens já carregadas na memória: a carta não pisca em branco ao virar nem ao trocar de tela */

@@ -171,6 +171,11 @@ function aprender(v, mem) {
     mem.inv[c.alvo] = c.r; mem.investigados[c.alvo] = true;
     if (c.r === 'assassino') mem.susp[c.alvo] = 20; else if (c.r === 'naoassassino' || c.r === 'ficou') mem.susp[c.alvo] = -8; else mem.susp[c.alvo] = Math.max(mem.susp[c.alvo] || 0, 4);
   });
+  /* o que o agente viu vigiando a casa atacada */
+  (g.visoes || []).forEach(function (vi) {
+    var k = 'vis' + vi.n + '_' + vi.alvo; if (vi.de !== v.me || mem[k]) return; mem[k] = true;
+    vi.quem.forEach(function (id) { if (id !== v.me && g.jogadores[id].vivo && (mem.susp[id] || 0) > -5) mem.susp[id] = (mem.susp[id] || 0) + 2.5; });
+  });
   if (v.carta) v.carta.forEach(function (id) { if (id !== v.me && (mem.susp[id] || 0) > -5) mem.susp[id] = (mem.susp[id] || 0) + 0.15; });
   /* pista da cena e últimas palavras pesam um pouco, uma vez por dia */
   if (v.cena && !mem['cena' + g.dia]) { mem['cena' + g.dia] = true; v.cena.quem.forEach(function (id) { if (id !== v.me && (mem.susp[id] || 0) > -5) mem.susp[id] = (mem.susp[id] || 0) + 1; }); }
@@ -261,6 +266,7 @@ function sistemaPrompt(v, slot) {
   var saber = [];
   Object.keys(mem.espiou || {}).forEach(function (k) { saber.push('Você espiou pela janela a casa de ' + v.g.jogadores[k].nome + ' e ' + ESPIA_R[mem.espiou[k]] + '.'); });
   Object.keys(mem.inv).forEach(function (k) { saber.push('Você investigou ' + v.g.jogadores[k].nome + ' e a pessoa ' + (mem.inv[k] === 'assassino' ? 'É ASSASSINO (você viu sob a lua de sangue)' : mem.inv[k] === 'naoassassino' ? 'NÃO é assassino (você viu sob a lua de sangue)' : mem.inv[k] === 'saiu' ? 'SAIU de casa (é assassino, médico, policial ou anjo)' : 'FICOU em casa (não é assassino)') + '.'); });
+  (v.g.visoes || []).filter(function (vi) { return vi.de === v.me && vi.traco; }).forEach(function (vi) { saber.push('Na noite ' + vi.n + ' você vigiava a casa de ' + v.g.jogadores[vi.alvo].nome + ' e viu de relance quem chegou: bate com ' + vi.quem.map(function (id) { return v.g.jogadores[id].nome; }).join(', ') + '. É um segredo seu: só conte se valer a pena.'); });
   var pInv = me.papel === 'investigador' ? v.g.jogadores.filter(function (j) { return j.papel === 'investigador' && j.id !== v.me; })[0] : null;
   if (pInv) saber.push('Você faz dupla com o outro investigador, ' + pInv.nome + (pInv.vivo ? '' : ' (já morreu)') + '; vocês têm um chat secreto e um caderno de pistas em comum.');
   if (me.papel === 'medico' && v.g.ultimaProtecao != null) saber.push('Na última noite você protegeu ' + v.g.jogadores[v.g.ultimaProtecao].nome + '.');

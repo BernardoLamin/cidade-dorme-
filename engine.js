@@ -67,7 +67,7 @@
     else if (p === 'medico') { if (g.evento !== 'apagao') g.acoes.protegido = alvo; }
     else if (p === 'policial') { if (alvo != null) { g.acoes.preso = alvo; g.policialUsou = true; } }
     else if (p === 'anjo') { if (alvo != null && !g.jogadores[alvo].vivo) { g.acoes.revive = alvo; g.anjoUsou = true; } }
-    else if (p === 'inocente' || p === 'vingador' || p === 'bobo') { if (alvo != null) return espiar(g, alvo, Math.random); }
+    else if (p === 'inocente' || p === 'vingador' || p === 'bobo') { if (alvo != null) { (g.acoes.espias = g.acoes.espias || {})[id] = alvo; return espiar(g, alvo, Math.random); } }
     else if (p === 'investigador') {
       g.acoes.investigado = alvo; g.acoes.invs = g.acoes.invs || {};
       var outro = null; Object.keys(g.acoes.invs).forEach(function (k) { if (Number(k) !== id) outro = g.acoes.invs[k]; });
@@ -114,6 +114,13 @@
       if (a.ataque === a.protegido || a.ataque === a.preso) salvo = true;
       else { g.jogadores[a.ataque].vivo = false; g.jogadores[a.ataque].atacado = true; eliminado = a.ataque; }
     }
+    /* quem estava de olho na casa atacada (investigador ou quem espiou) viu um detalhe de quem chegou */
+    if (a.ataque != null) {
+      var olhos = [];
+      Object.keys(a.invs || {}).forEach(function (k) { if (a.invs[k] === a.ataque) olhos.push(Number(k)); });
+      Object.keys(a.espias || {}).forEach(function (k) { if (a.espias[k] === a.ataque) olhos.push(Number(k)); });
+      olhos.forEach(function (w) { if (w !== a.preso && w !== a.ataque && g.jogadores[w].papel !== 'vilao') (g.visoes = g.visoes || []).push(visao(g, w, a.ataque, rnd)); });
+    }
     if (a.revive != null && !g.jogadores[a.revive].vivo && a.revive !== eliminado) { g.jogadores[a.revive].vivo = true; revivido = a.revive; }
     /* quem volta dos mortos fica imune à acusação no dia em que volta */
     g.imune = revivido;
@@ -155,6 +162,20 @@
     jaqueta: { rostos: [1, 8], txt: 'Um <b>botão de jaqueta</b> estava caído no chão.' },
     colorido: { rostos: [3, 4, 6], txt: 'Um fiapo de <b>roupa colorida</b> ficou preso no portão.' }
   };
+  function visao(g, w, alvo, rnd) {
+    var v = vivos(g), ass = v.filter(function (j) { return j.papel === 'vilao' && j.id !== g.acoes.preso; }), rosto = function (id) { return (g.rostos && g.rostos[id]) || (id % 8) + 1; };
+    var base = { n: g.noite, de: w, alvo: alvo, traco: null, quem: [] };
+    if (!ass.length) return base;
+    var fonte = rnd() < 0.9 ? ass[Math.floor(rnd() * ass.length)] : v.filter(function (j) { return j.papel !== 'vilao' && j.id !== w; })[0] || ass[0];
+    var ops = [];
+    Object.keys(TRACOS).forEach(function (k) {
+      if (TRACOS[k].rostos.indexOf(rosto(fonte.id)) < 0) return;
+      var quem = v.filter(function (j) { return TRACOS[k].rostos.indexOf(rosto(j.id)) >= 0; }).map(function (j) { return j.id; });
+      if (quem.length >= 2) ops.push({ traco: k, quem: quem });
+    });
+    if (!ops.length) return base;
+    var e = ops[Math.floor(rnd() * ops.length)]; base.traco = e.traco; base.quem = e.quem; return base;
+  }
   function pistaCena(g, rostoDe, rnd) {
     rnd = rnd || Math.random;
     var v = vivos(g), ass = v.filter(function (j) { return j.papel === 'vilao'; });

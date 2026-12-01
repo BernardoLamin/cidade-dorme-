@@ -371,6 +371,7 @@ function sanitizar(pid) {
   if (!me || me.papel !== 'medico') g.ultimaProtecao = null;
   if (!fim) g.hist = [];
   /* caderno da dupla, cruzamento e denúncia: só os investigadores veem (a denúncia também chega ao policial) */
+  if (!fim) g.visoes = (g.visoes || []).filter(function (x) { return x.de === pid; });
   var ehInv = me && me.papel === 'investigador';
   if (!fim && !ehInv) { g.caderno = []; g.cruzou = null; }
   if (!fim && !ehInv) g.denuncia = me && me.papel === 'policial' && me.vivo && g.denuncia ? { alvo: g.denuncia.alvo, n: g.denuncia.n } : (g.denuncia ? { usada: true } : null);
@@ -432,7 +433,7 @@ function viewFor(pid) {
 function comecarJogo() {
   if (G.slots.length < 8) G.nA = 1;
   G.contado = false;
-  G.g = Motor.novoJogo(G.slots.map(function (s) { return s.nome; }), null, G.nA, G.vingador, G.inv2 !== false); G.g.semFant = G.fantOn === false;
+  G.g = Motor.novoJogo(G.slots.map(function (s) { return s.nome; }), null, G.nA, G.vingador, G.inv2 !== false); G.g.rostos = G.slots.map(function (s, i) { return s.rosto || (i % 8) + 1; }); G.g.semFant = G.fantOn === false;
   G.fase = 'cartas'; G.tela = 'cartas';
   G.prontos = {}; G.feitos = {}; G.invs = {}; G.juri = {}; G.pulados = {}; G.revelados = {};
   G.rn = G.rv = G.rj = G.rev = null; G.pista = null; G.carta = null; G.fila = null; G.virada = false; G.vingou = false; G.manha = [];
@@ -987,6 +988,7 @@ function fichasHtml() {
   var fantasma = false;
   var h = '';
   if (eu && !eu.vivo) h += '<div class="fantbox"><img src="assets/carta_fantasma.jpg" alt=""><div><b>Você é um fantasma</b><p>' + (Motor.fantasmaPode(g, S.me) ? 'Acompanhe o debate. Uma vez na partida, à noite, você pode voltar e acompanhar alguém. A cidade recebe o que você viu, sem saber quem foi.' : 'Você já voltou do além. Agora só observa.') + '</p></div></div>';
+  if (eu && u.anotacoesHtml(S.me)) h += '<div class="invbox">' + u.anotacoesHtml(S.me) + '</div>';
   if (eu && eu.vivo && eu.papel === 'investigador' && Motor.dupla(g)) {
     var den = g.denuncia;
     h += '<div class="invbox">' + (u.cadernoHtml() || '<span class="caderno"><b>Caderno da investigação</b><span>Ainda vazio.</span></span>') +
