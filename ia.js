@@ -168,7 +168,7 @@ function aprender(v, mem) {
   /* caderno da dupla de investigadores: o que o parceiro descobriu vale como se fosse seu */
   (g.caderno || []).forEach(function (c) {
     if (mem.inv[c.alvo] === c.r) return;
-    mem.inv[c.alvo] = c.r; mem.investigados[c.alvo] = true;
+    mem.inv[c.alvo] = c.r; mem.investigados[c.alvo] = true; (mem.invDe = mem.invDe || {})[c.alvo] = c.de;
     if (c.r === 'assassino') mem.susp[c.alvo] = 20; else if (c.r === 'naoassassino' || c.r === 'ficou') mem.susp[c.alvo] = -8; else mem.susp[c.alvo] = Math.max(mem.susp[c.alvo] || 0, 4);
   });
   /* o que o agente viu vigiando a casa atacada */
@@ -265,7 +265,7 @@ function sistemaPrompt(v, slot) {
   var parceiro = v.g.jogadores.filter(function (j) { return j.papel === 'vilao' && j.id !== v.me; }).map(function (j) { return j.nome; }).join(' e ');
   var saber = [];
   Object.keys(mem.espiou || {}).forEach(function (k) { saber.push('Você espiou pela janela a casa de ' + v.g.jogadores[k].nome + ' e ' + ESPIA_R[mem.espiou[k]] + '.'); });
-  Object.keys(mem.inv).forEach(function (k) { saber.push('Você investigou ' + v.g.jogadores[k].nome + ' e a pessoa ' + (mem.inv[k] === 'assassino' ? 'É ASSASSINO (você viu sob a lua de sangue)' : mem.inv[k] === 'naoassassino' ? 'NÃO é assassino (você viu sob a lua de sangue)' : mem.inv[k] === 'saiu' ? 'SAIU de casa (é assassino, médico, investigador, policial ou anjo)' : 'FICOU em casa (não é assassino)') + '.'); });
+  Object.keys(mem.inv).forEach(function (k) { var dq = (mem.invDe || {})[k]; saber.push((dq != null && dq !== v.me ? 'Seu parceiro de investigação, ' + v.g.jogadores[dq].nome + ', investigou (não foi você; não diga que foi você) ' : 'Você investigou ') + v.g.jogadores[k].nome + ' e a pessoa ' + (mem.inv[k] === 'assassino' ? 'É ASSASSINO (você viu sob a lua de sangue)' : mem.inv[k] === 'naoassassino' ? 'NÃO é assassino (você viu sob a lua de sangue)' : mem.inv[k] === 'saiu' ? 'SAIU de casa (é assassino, médico, investigador, policial ou anjo)' : 'FICOU em casa (não é assassino)') + '.'); });
   (v.g.visoes || []).filter(function (vi) { return vi.de === v.me && vi.traco; }).forEach(function (vi) { saber.push('Na noite ' + vi.n + ' você vigiava a casa de ' + v.g.jogadores[vi.alvo].nome + ' e viu de relance quem chegou: bate com ' + vi.quem.map(function (id) { return v.g.jogadores[id].nome; }).join(', ') + '. É um segredo seu: só conte se valer a pena.'); });
   Object.keys(mem.contra || {}).forEach(function (k) { if (v.g.jogadores[k] && v.g.jogadores[k].vivo) saber.push('Atenção: ' + v.g.jogadores[k].nome + ' disse que ' + v.g.jogadores[mem.contra[k]].nome + ' ficou em casa e depois acusou essa mesma pessoa. Isso é contradição suspeita.'); });
   var pInv = me.papel === 'investigador' ? v.g.jogadores.filter(function (j) { return j.papel === 'investigador' && j.id !== v.me; })[0] : null;
@@ -314,6 +314,7 @@ function falaPronta(v, mem, tipo, extra) {
   if (tipo === 'mortos') { var sm = suspeito(v, mem); return preencher(sortear(F.mortos), sm.id != null ? g.jogadores[sm.id].nome : 'alguém'); }
   if (me.papel === 'investigador') {
     for (var k in mem.inv) {
+      if (mem.invDe && mem.invDe[k] != null && mem.invDe[k] !== v.me) continue;
       var j = g.jogadores[k];
       var ruim = mem.inv[k] === 'saiu' || mem.inv[k] === 'assassino';
       if (j.vivo && !mem.fezClaim[k] && (ruim || Math.random() < 0.4)) { mem.fezClaim[k] = true; return preencher(sortear(ruim ? F.claimSaiu : F.claimFicou), j.nome); }

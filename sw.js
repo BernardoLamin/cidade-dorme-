@@ -2,7 +2,7 @@
    Código (html/js): rede primeiro, com resposta guardada se a rede demorar (> 2,5 s) ou cair.
    Imagens e ícones: guardados na primeira vez e servidos direto do celular.
    Vídeos (.mp4) e servidores externos: não passam por aqui. */
-var VERSAO = 'cd-v33';
+var VERSAO = 'cd-v34';
 var BASE = ['./', 'index.html', 'engine.js', 'app.js', 'online.js', 'ia.js', 'voz.js', 'vendor/peerjs.min.js', 'vendor/qrcode.js', 'manifest.json', 'icons/apple-touch-icon.png', 'icons/icon-192.png'];
 var IMAGENS = ['carta_verso', 'carta_inocente', 'carta_investigador', 'carta_medico', 'carta_vilao', 'carta_vingador', 'carta_anjo', 'carta_policial', 'carta_bobo', 'carta_fantasma',
   'noite', 'dia', 'festa', 'vitoria_cidadaos', 'vitoria_viloes', 'ataque_poster', 'tempestade_poster', 'nave_poster', 'lua_sangue_poster', 'julgamento_poster', 'vinganca_poster',
