@@ -305,7 +305,7 @@ function falaPronta(v, mem, tipo, extra) {
   if (tipo === 'defesaOutro') return sortear(F.defesaOutro);
   if (tipo === 'noite') return preencher(sortear(F.noiteParceiro), g.jogadores[extra].nome);
   if (tipo === 'secreto') { var sa = mem.alvoParceiro != null && g.jogadores[mem.alvoParceiro].vivo ? mem.alvoParceiro : suspeito(v, mem).id; return preencher(sortear(mem.alvoParceiro != null ? F.secretoOk : F.secreto), sa != null ? g.jogadores[sa].nome : 'alguém'); }
-  if (tipo === 'fim') return sortear(F.fim);
+  if (tipo === 'fim' || tipo === 'fimInv') return sortear(F.fim);
   if (tipo === 'invest') {
     var ult = (g.caderno || []).filter(function (c) { return c.de === v.me; }).slice(-1)[0];
     if (ult && !mem.fezClaim['ci' + ult.n]) { mem.fezClaim['ci' + ult.n] = true; return 'Investiguei ' + g.jogadores[ult.alvo].nome + ': ' + { saiu: 'saiu de casa.', ficou: 'ficou em casa.', assassino: 'É assassino!', naoassassino: 'não é assassino.' }[ult.r]; }
@@ -347,12 +347,13 @@ var SITUACAO = {
   defesaOutro: 'Outra pessoa acabou de fazer sua defesa no julgamento. Diga se te convenceu.',
   reacao: 'Acabaram de revelar quem era a pessoa eliminada. Reaja.',
   noite: 'É noite e só o seu parceiro assassino lê este chat secreto. Combine em quem atacar.',
+  fimInv: 'O jogo ACABOU e os papéis foram revelados. Você está no chat da investigação com seu parceiro: comente como foi a investigação de vocês, o que acertaram e erraram. Não planeje mais nada, a partida terminou.',
   fim: 'O jogo ACABOU e todos os papéis foram revelados. Converse de forma descontraída com quem falou: explique suas jogadas e mentiras, admita erros, provoque de leve ou elogie. Agora pode falar abertamente sobre o seu papel e o dos outros.',
   invest: 'Você é um dos dois investigadores e está no chat secreto da investigação, que só seu parceiro de investigação lê. Conte o que descobriu, combine quem investigar na próxima noite (se os dois investigarem a mesma pessoa, descobrem a verdade inteira, uma vez na partida) e diga se vale denunciar alguém à polícia.',
   secreto: 'Seu parceiro assassino escreveu no chat secreto, que só vocês dois leem. Responda a ele: combine o alvo da noite, em quem jogar a culpa ou como agir no debate.',
   mortos: 'Você já morreu e está no chat dos mortos: só quem morreu lê, nada chega aos vivos. Converse com os outros fantasmas: comente o jogo, diga de quem você desconfia, reclame de ter morrido, ria da situação.'
 };
-function canalDe(tipo) { return tipo === 'noite' || tipo === 'secreto' ? 'assassinos' : tipo === 'mortos' ? 'mortos' : tipo === 'invest' ? 'investigacao' : 'cidade'; }
+function canalDe(tipo) { return tipo === 'noite' || tipo === 'secreto' ? 'assassinos' : tipo === 'mortos' ? 'mortos' : tipo === 'invest' || tipo === 'fimInv' ? 'investigacao' : 'cidade'; }
 /* gera a fala (Gemini ou pronta) e devolve {texto, origem}; quem envia é o ritmo da conversa */
 function compor(api, i, tipo, extra) {
   var G = api.G(); if (!G || !G.g) return Promise.resolve(null);
@@ -404,7 +405,8 @@ function valido(api, x) {
   var v = api.viewFor(x.i), canal = canalDe(x.tipo);
   if (!api.podeEscrever(x.i)[canal]) return false;
   if (x.tipo === 'noite') return G.fase === 'noite';
-  if (x.tipo !== 'reacao' && x.tipo !== 'secreto' && x.tipo !== 'mortos' && x.tipo !== 'invest' && v.chave !== x.chave) return false;
+  if (x.tipo !== 'reacao' && x.tipo !== 'secreto' && x.tipo !== 'mortos' && x.tipo !== 'invest' && x.tipo !== 'fimInv' && v.chave !== x.chave) return false;
+  if ((x.tipo === 'invest' || x.tipo === 'secreto' || x.tipo === 'mortos') && G.tela === 'fim') return false;
   if (Date.now() - x.t > (x.prio >= 3 ? 45000 : 30000)) return false;
   if (x.tipo === 'debate') {
     var k = G.g.dia + ':' + x.i;
@@ -502,7 +504,7 @@ IA.tick = function (api) {
       api.hostAcao(i, 'recado', preencher(sortear(aponta ? F.ultimasSusp : F.ultimas), aponta ? nomeDe(api, s.id) : ''), aponta ? s.id : null);
     });
     /* dupla de investigadores: conta o resultado no chat da investigação (se o parceiro é gente) e, com prova forte, denuncia */
-    if (me.vivo && me.papel === 'investigador' && Motor.dupla(v.g) && v.chatPode && v.chatPode.investigacao) {
+    if (v.tela !== 'fim' && me.vivo && me.papel === 'investigador' && Motor.dupla(v.g) && v.chatPode && v.chatPode.investigacao) {
       var meu = (v.g.caderno || []).filter(function (c) { return c.de === i; }).slice(-1)[0];
       var parH = G.slots.some(function (s2, x) { return x !== i && !s2.bot && v.g.jogadores[x] && v.g.jogadores[x].papel === 'investigador' && v.g.jogadores[x].vivo; });
       if (meu && parH && uma(mem, 'contou' + meu.n)) agendar(entre(2500, 6000), function () { Ritmo.pedir(api, i, 'invest', null, 2); });
@@ -554,7 +556,7 @@ IA.aoChat = function (m, api) {
       return;
     }
     /* chat da investigação: o parceiro investigador responde */
-    if (m.canal === 'investigacao') { if (me.vivo && me.papel === 'investigador' && !m.bot) Ritmo.pedir(api, i, 'invest', { nome: m.nome, texto: m.texto, de: m.de }, 4); return; }
+    if (m.canal === 'investigacao') { if (me.vivo && me.papel === 'investigador' && !m.bot) Ritmo.pedir(api, i, G.tela === 'fim' ? 'fimInv' : 'invest', { nome: m.nome, texto: m.texto, de: m.de }, 4); return; }
     /* chat dos mortos: alguns fantasmas respondem */
     if (m.canal === 'mortos') { if (!me.vivo && (!m.bot ? Math.random() < 0.75 : Math.random() < 0.25)) Ritmo.pedir(api, i, 'mortos', m.bot ? null : { nome: m.nome, texto: m.texto, de: m.de }, m.bot ? 1 : 3); return; }
     if (m.canal !== 'cidade') return;

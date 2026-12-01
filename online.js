@@ -393,7 +393,8 @@ function podeEscrever(pid) {
   var inv = !!(j && j.papel === 'investigador' && G.g && Motor.dupla(G.g));
   if (!j || G.tela === 'fim') return { cidade: true, assassinos: !!(j && j.papel === 'vilao'), mortos: !!(j && !j.vivo), investigacao: inv };
   /* quem a nave levou fica fora do dia: não fala na cidade */
-  return { cidade: j.vivo && diaAberto() && G.g.abduzido !== pid, assassinos: j.papel === 'vilao' && j.vivo, mortos: !j.vivo, investigacao: inv && j.vivo };
+  var naNave = G.g.abduzido === pid && G.fase !== 'noite';
+  return { cidade: j.vivo && diaAberto() && !naNave, assassinos: j.papel === 'vilao' && j.vivo && !naNave, mortos: !j.vivo, investigacao: inv && j.vivo && !naNave };
 }
 function restante() {
   if (G.tela !== 'debate' && G.tela !== 'defesa' && G.tela !== 'ultimas') return G.total || 0;
