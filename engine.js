@@ -165,13 +165,14 @@
   function visao(g, w, alvo, rnd) {
     var v = vivos(g), ass = v.filter(function (j) { return j.papel === 'vilao' && j.id !== g.acoes.preso; }), rosto = function (id) { return (g.rostos && g.rostos[id]) || (id % 8) + 1; };
     var base = { n: g.noite, de: w, alvo: alvo, traco: null, quem: [] };
-    if (!ass.length) return base;
-    var fonte = rnd() < 0.9 ? ass[Math.floor(rnd() * ass.length)] : v.filter(function (j) { return j.papel !== 'vilao' && j.id !== w; })[0] || ass[0];
+    /* pista fraca de propósito: metade das vezes está escuro demais, e o traço sempre bate com 3+ pessoas */
+    if (!ass.length || rnd() < 0.5) return base;
+    var fonte = rnd() < 0.8 ? ass[Math.floor(rnd() * ass.length)] : v.filter(function (j) { return j.papel !== 'vilao' && j.id !== w; })[0] || ass[0];
     var ops = [];
     Object.keys(TRACOS).forEach(function (k) {
       if (TRACOS[k].rostos.indexOf(rosto(fonte.id)) < 0) return;
       var quem = v.filter(function (j) { return TRACOS[k].rostos.indexOf(rosto(j.id)) >= 0; }).map(function (j) { return j.id; });
-      if (quem.length >= 2) ops.push({ traco: k, quem: quem });
+      if (quem.length >= 3) ops.push({ traco: k, quem: quem });
     });
     if (!ops.length) return base;
     var e = ops[Math.floor(rnd() * ops.length)]; base.traco = e.traco; base.quem = e.quem; return base;

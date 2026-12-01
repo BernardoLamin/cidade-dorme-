@@ -267,6 +267,7 @@ function sistemaPrompt(v, slot) {
   Object.keys(mem.espiou || {}).forEach(function (k) { saber.push('Você espiou pela janela a casa de ' + v.g.jogadores[k].nome + ' e ' + ESPIA_R[mem.espiou[k]] + '.'); });
   Object.keys(mem.inv).forEach(function (k) { saber.push('Você investigou ' + v.g.jogadores[k].nome + ' e a pessoa ' + (mem.inv[k] === 'assassino' ? 'É ASSASSINO (você viu sob a lua de sangue)' : mem.inv[k] === 'naoassassino' ? 'NÃO é assassino (você viu sob a lua de sangue)' : mem.inv[k] === 'saiu' ? 'SAIU de casa (é assassino, médico, policial ou anjo)' : 'FICOU em casa (não é assassino)') + '.'); });
   (v.g.visoes || []).filter(function (vi) { return vi.de === v.me && vi.traco; }).forEach(function (vi) { saber.push('Na noite ' + vi.n + ' você vigiava a casa de ' + v.g.jogadores[vi.alvo].nome + ' e viu de relance quem chegou: bate com ' + vi.quem.map(function (id) { return v.g.jogadores[id].nome; }).join(', ') + '. É um segredo seu: só conte se valer a pena.'); });
+  Object.keys(mem.contra || {}).forEach(function (k) { if (v.g.jogadores[k] && v.g.jogadores[k].vivo) saber.push('Atenção: ' + v.g.jogadores[k].nome + ' disse que ' + v.g.jogadores[mem.contra[k]].nome + ' ficou em casa e depois acusou essa mesma pessoa. Isso é contradição suspeita.'); });
   var pInv = me.papel === 'investigador' ? v.g.jogadores.filter(function (j) { return j.papel === 'investigador' && j.id !== v.me; })[0] : null;
   if (pInv) saber.push('Você faz dupla com o outro investigador, ' + pInv.nome + (pInv.vivo ? '' : ' (já morreu)') + '; vocês têm um chat secreto e um caderno de pistas em comum.');
   if (me.papel === 'medico' && v.g.ultimaProtecao != null) saber.push('Na última noite você protegeu ' + v.g.jogadores[v.g.ultimaProtecao].nome + '.');
@@ -278,6 +279,7 @@ function sistemaPrompt(v, slot) {
     'Regras: à noite o assassino mata alguém; o médico protege uma pessoa; o investigador descobre se alguém "saiu de casa" (assassino, médico, policial e anjo saem, os outros ficam); o vingador leva alguém junto quando morre; o anjo pode ressuscitar alguém uma vez; o policial pode prender alguém uma noite; o bobo vence sozinho se for condenado. ' +
     'De dia todos debatem; depois cada um acusa alguém em segredo, o mais acusado faz uma defesa e a cidade vota culpado ou inocente.\n' +
     'Seu papel SECRETO: ' + NOME_PAPEL[me.papel] + '. ' + saber.join(' ') + '\n' + objetivo + '\n' +
+    (v.tela !== 'fim' ? 'Pense com lógica antes de falar: o assassino SEMPRE sai de casa à noite; quem comprovadamente ficou em casa não é assassino. Se alguém disse que uma pessoa ficou em casa e depois acusa essa mesma pessoa, isso é contradição e torna quem acusou suspeito. Leve a sério os argumentos das outras pessoas (principalmente quando apontam contradições), responda a eles e mude de ideia se o argumento for bom. Não repita uma acusação já desmentida sem motivo novo.\n' : '') +
     'Converse de verdade, como numa roda de amigos: leia as últimas mensagens e responda ao que acabou de ser dito. Fale com o grupo todo e também com os outros moradores, não só com uma pessoa. Use o nome de alguém só quando precisar deixar claro com quem fala, e NÃO comece a mensagem com o nome de alguém. Concorde, discorde, peça explicação ou faça uma pergunta. Não acuse em toda fala e não repita o que já disseram.\n' +
     'Quem foi levado pela nave está fora do dia de hoje e não fala. Quem já morreu está fora do jogo: nunca diga que investigou, espiou, protegeu ou desconfia de alguém morto, e não fale com mortos como se estivessem vivos (eles não leem o chat da cidade). Nada de flerte ou romance.\n' +
     'Escreva como uma pessoa brasileira num chat de celular: informal, sem emojis, de 4 a 20 palavras, uma mensagem só. Nunca diga que é IA ou robô. Não repita frases suas.\n' +
@@ -303,6 +305,7 @@ function falaPronta(v, mem, tipo, extra) {
   if (tipo === 'defesaOutro') return sortear(F.defesaOutro);
   if (tipo === 'noite') return preencher(sortear(F.noiteParceiro), g.jogadores[extra].nome);
   if (tipo === 'secreto') { var sa = mem.alvoParceiro != null && g.jogadores[mem.alvoParceiro].vivo ? mem.alvoParceiro : suspeito(v, mem).id; return preencher(sortear(mem.alvoParceiro != null ? F.secretoOk : F.secreto), sa != null ? g.jogadores[sa].nome : 'alguém'); }
+  if (tipo === 'fim') return sortear(F.fim);
   if (tipo === 'invest') {
     var ult = (g.caderno || []).filter(function (c) { return c.de === v.me; }).slice(-1)[0];
     if (ult && !mem.fezClaim['ci' + ult.n]) { mem.fezClaim['ci' + ult.n] = true; return 'Investiguei ' + g.jogadores[ult.alvo].nome + ': ' + { saiu: 'saiu de casa.', ficou: 'ficou em casa.', assassino: 'É assassino!', naoassassino: 'não é assassino.' }[ult.r]; }
@@ -344,6 +347,7 @@ var SITUACAO = {
   defesaOutro: 'Outra pessoa acabou de fazer sua defesa no julgamento. Diga se te convenceu.',
   reacao: 'Acabaram de revelar quem era a pessoa eliminada. Reaja.',
   noite: 'É noite e só o seu parceiro assassino lê este chat secreto. Combine em quem atacar.',
+  fim: 'O jogo ACABOU e todos os papéis foram revelados. Converse de forma descontraída com quem falou: explique suas jogadas e mentiras, admita erros, provoque de leve ou elogie. Agora pode falar abertamente sobre o seu papel e o dos outros.',
   invest: 'Você é um dos dois investigadores e está no chat secreto da investigação, que só seu parceiro de investigação lê. Conte o que descobriu, combine quem investigar na próxima noite (se os dois investigarem a mesma pessoa, descobrem a verdade inteira, uma vez na partida) e diga se vale denunciar alguém à polícia.',
   secreto: 'Seu parceiro assassino escreveu no chat secreto, que só vocês dois leem. Responda a ele: combine o alvo da noite, em quem jogar a culpa ou como agir no debate.',
   mortos: 'Você já morreu e está no chat dos mortos: só quem morreu lê, nada chega aos vivos. Converse com os outros fantasmas: comente o jogo, diga de quem você desconfia, reclame de ter morrido, ria da situação.'
@@ -554,6 +558,17 @@ IA.aoChat = function (m, api) {
     /* chat dos mortos: alguns fantasmas respondem */
     if (m.canal === 'mortos') { if (!me.vivo && (!m.bot ? Math.random() < 0.75 : Math.random() < 0.25)) Ritmo.pedir(api, i, 'mortos', m.bot ? null : { nome: m.nome, texto: m.texto, de: m.de }, m.bot ? 1 : 3); return; }
     if (m.canal !== 'cidade') return;
+    /* fim de jogo: dá para conversar sobre a partida */
+    if (G.tela === 'fim') { if (!m.bot && (txt.indexOf(slot.nome.toLowerCase()) >= 0 || Math.random() < 0.3)) Ritmo.pedir(api, i, 'fim', { nome: m.nome, texto: m.texto, de: m.de }, 4); return; }
+    /* contradição: disse que alguém ficou em casa e depois acusa essa pessoa */
+    mem.claims = mem.claims || {};
+    v.g.jogadores.forEach(function (j) {
+      if (j.id === m.de || txt.indexOf(j.nome.toLowerCase()) < 0) return;
+      var c = mem.claims[m.de] = mem.claims[m.de] || {};
+      if (/fic(ou|aram) em casa|n[aã]o saiu|ficou quiet/.test(txt)) { c[j.id] = 'ficou'; if (j.id !== i && (mem.susp[m.de] || 0) < 3) mem.susp[j.id] = (mem.susp[j.id] || 0) - 1; }
+      else if (/saiu de casa|saiu ontem|saindo/.test(txt)) c[j.id] = 'saiu';
+      if (ACUSA.test(txt) && c[j.id] === 'ficou' && !/fic(ou|aram) em casa/.test(txt) && m.de !== i) { mem.susp[m.de] = (mem.susp[m.de] || 0) + 4; (mem.contra = mem.contra || {})[m.de] = j.id; }
+    });
     var citou = false;
     v.g.jogadores.forEach(function (j) {
       if (!j.vivo || j.id === m.de || txt.indexOf(j.nome.toLowerCase()) < 0) return;
