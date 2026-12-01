@@ -94,6 +94,8 @@ function online() { return S.modo !== 'local'; }
 var Som = {
   ctx: null, ligado: true,
   init: function () {
+    /* iPhone: toca mesmo com a chave do silencioso ligada (senão a narração e a trilha ficam mudas) */
+    try { if (navigator.audioSession && navigator.audioSession.type !== 'playback') navigator.audioSession.type = 'playback'; } catch (e) {}
     if (!this.ligado) return;
     try {
       if (!this.ctx) { var C = window.AudioContext || window.webkitAudioContext; if (C) this.ctx = new C(); }

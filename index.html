@@ -416,23 +416,22 @@ body.tv #app > .corpo:first-child{padding-top:4vh !important}
 @keyframes feixeD{from{transform:rotate(-40deg)}to{transform:rotate(24deg)}}
 @keyframes achado{60%{transform:translate(-50%,-50%) scale(1.6)}100%{transform:translate(-50%,-50%) scale(1)}}
 @media (prefers-reduced-motion:reduce){.fx i{animation:none!important}.fx-anjo .pena,.fx-anjo .faisca{display:none}.fx-viloes .sombra{transform:none}.fx-cruz .achado{transform:translate(-50%,-50%) scale(1)}}
-.narrador{position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 76px);transform:translate(-50%,-20px);width:min(94vw,560px);display:flex;align-items:center;gap:12px;padding:10px 14px;border-radius:18px;background:rgba(14,12,28,.92);border:2px solid rgba(255,255,255,.14);box-shadow:0 10px 30px rgba(0,0,0,.45);color:#fbeed6;z-index:60;opacity:0;pointer-events:none;transition:opacity .35s,transform .35s}
+.narrador{position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 74px);transform:translate(-50%,-12px);width:min(84vw,440px);display:flex;align-items:center;gap:8px;padding:6px 12px 6px 8px;border-radius:999px;background:rgba(14,12,28,.82);border:1.5px solid rgba(255,255,255,.12);box-shadow:0 6px 18px rgba(0,0,0,.35);color:#fbeed6;z-index:60;opacity:0;pointer-events:none;transition:opacity .3s,transform .3s}
 .narrador.on{opacity:1;transform:translate(-50%,0)}
-.narrador p{margin:0;font-size:16px;line-height:1.3;font-weight:700}.narrador .nresto{opacity:.28}
-.narrador .nico{flex:none;width:46px;height:46px;display:grid;place-items:center}.narrador .nico svg{width:40px;height:40px}
+.narrador p{margin:0;font-size:13px;line-height:1.25;font-weight:700;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}.narrador .nresto{opacity:.3}
+.narrador .nico{flex:none;width:28px;height:28px;display:grid;place-items:center}.narrador .nico svg{width:24px;height:24px}
 .narrador .i-lua svg,.narrador .i-luaV svg{animation:balanca 3s ease-in-out infinite}.narrador .i-sol svg{animation:gira 8s linear infinite}.narrador .i-martelo svg{animation:martela 1.2s ease-in-out infinite;transform-origin:80% 80%}.narrador .i-raio svg{animation:pulsa 1s infinite}.narrador .i-estrela svg{animation:gira 4s linear infinite}
-.narrador .ncarta{position:relative;flex:none;width:58px;height:80px;border-radius:8px;overflow:hidden;border:2px solid #0b0a17;animation:cartaVira .7s ease-out}
+.narrador .ncarta{position:relative;flex:none;width:34px;height:46px;border-radius:6px;overflow:hidden;border:1.5px solid #0b0a17;animation:cartaVira .7s ease-out}
 .narrador .ncarta img{width:100%;height:100%;object-fit:cover}
-.narrador .ncarta .olho{position:absolute;left:50%;bottom:6px;width:44px;transform:translateX(-50%)}
-.narrador.grande{top:calc(env(safe-area-inset-top,0px) + 70px);padding:14px 16px}.narrador.grande p{font-size:18px}
-.narrador.grande .ncarta{width:78px;height:108px}.narrador.grande .ncarta .olho{width:58px}
+.narrador .ncarta .olho{position:absolute;left:50%;bottom:3px;width:28px;transform:translateX(-50%)}
+.narrador.grande{border-radius:18px}.narrador.grande .ncarta{width:44px;height:60px}.narrador.grande .ncarta .olho{width:34px}
 .olho .palpebra{transform-origin:50% 0;animation:abreOlho 1.6s .4s ease-out forwards}
-.olho.fecha .palpebra{transform:scaleY(0);animation:fechaOlho 1.4s .5s ease-in forwards}.narrador .nico .olho{width:46px}
+.olho.fecha .palpebra{transform:scaleY(0);animation:fechaOlho 1.4s .5s ease-in forwards}.narrador .nico .olho{width:28px}
 @keyframes abreOlho{0%{transform:scaleY(1)}35%{transform:scaleY(.55)}50%{transform:scaleY(.9)}100%{transform:scaleY(0)}}
 @keyframes fechaOlho{to{transform:scaleY(1)}}
 @keyframes cartaVira{from{transform:rotateY(90deg)}to{transform:none}}
 @keyframes balanca{50%{transform:rotate(-12deg)}}@keyframes gira{to{transform:rotate(360deg)}}@keyframes martela{50%{transform:rotate(-25deg)}}
-body.tv .narrador{top:auto;bottom:40px;width:min(70vw,900px)}body.tv .narrador p{font-size:28px}body.tv .narrador .ncarta{width:110px;height:150px}
+body.tv .narrador{top:auto;bottom:40px;width:min(60vw,760px)}body.tv .narrador p{font-size:22px}body.tv .narrador .ncarta{width:70px;height:96px}
 @media (prefers-reduced-motion:reduce){.narrador,.narrador *{animation:none!important;transition:none!important}.olho .palpebra{transform:scaleY(0)}.olho.fecha .palpebra{transform:scaleY(1)}}
 .caderno.anot{border-color:#b8860b;background:rgba(184,134,11,.14)}.caderno.anot b{color:#ffc22e}.caderno small{font-size:12px;opacity:.8;margin-top:2px}
 .invbox .caderno.anot{background:#fff8e6}.invbox .caderno.anot b{color:#946c00}
