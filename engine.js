@@ -233,7 +233,7 @@
     var cand = vivos(g).filter(function (j) { return j.papel !== 'vilao' && g.alibis.indexOf(j.id) < 0 && (g.sairam || []).indexOf(j.id) < 0; });
     if (cand.length < 4) return null;
     var id = cand[Math.floor(rnd() * cand.length)].id;
-    g.alibis.push(id);
+    g.alibis.push(id); (g.alibiDia = g.alibiDia || {})[id] = g.dia;
     return id;
   }
   /* vinganca: o vingador eliminado leva alguem junto */

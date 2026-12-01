@@ -947,7 +947,7 @@ function mesaHtml() {
   h += '<p class="rotulo" style="margin-top:4px">Toque em alguém para acusar, reagir ou cochichar</p><div class="mesa">' + g.jogadores.map(function (j) {
     var tags = '';
     if (M.diz[j.id]) tags += '<small class="tag diz">diz: ' + PAPEL_DIZ[M.diz[j.id]] + '</small>';
-    if (j.vivo && g.alibis.indexOf(j.id) >= 0) tags += '<small class="tag">álibi</small>';
+    if (j.vivo && u.temAlibi(j.id)) tags += '<small class="tag">álibi</small>';
     if (nAc[j.id]) tags += '<small class="tag acu">acusado ×' + nAc[j.id] + '</small>';
     if (M.fant && M.fant[j.id]) tags += '<small class="tag fant">assombrado' + (M.fant[j.id] > 1 ? ' ×' + M.fant[j.id] : '') + '</small>';
     M.inv.forEach(function (x) { if (x.alvo === j.id) tags += '<small class="tag ' + (x.saiu ? 'acu' : 'ok') + '">' + esc(pessoaNome(x.de)) + ': ' + (x.saiu ? 'saiu' : 'ficou') + '</small>'; });
@@ -999,7 +999,7 @@ function fichasHtml() {
   }
   if (S.testemunho && eu && eu.vivo) h += '<div class="testbox"><b>Só você vê:</b> ontem à noite você viu ' + esc(pessoaNome(S.testemunho.alvo)) + (S.testemunho.emCasa ? ' em casa.' : ' saindo de casa.') + ' (pode ter se enganado)</div>';
   h += '<div class="fichas">' + g.jogadores.map(function (j) {
-    var tags = (j.vivo && g.alibis.indexOf(j.id) >= 0 ? '<small class="tag">álibi</small>' : '') + (fant[j.id] ? '<small class="tag fant">assombrado' + (fant[j.id] > 1 ? ' ×' + fant[j.id] : '') + '</small>' : '') + (g.abduzido === j.id ? '<small class="tag diz">na nave</small>' : '') + (g.imune === j.id ? '<small class="tag voltou">voltou dos mortos · imune hoje</small>' : '');
+    var tags = (j.vivo && u.temAlibi(j.id) ? '<small class="tag">álibi</small>' : '') + (fant[j.id] ? '<small class="tag fant">assombrado' + (fant[j.id] > 1 ? ' ×' + fant[j.id] : '') + '</small>' : '') + (g.abduzido === j.id ? '<small class="tag diz">na nave</small>' : '') + (g.imune === j.id ? '<small class="tag voltou">voltou dos mortos · imune hoje</small>' : '');
     if (fantasma && j.vivo) return '<button type="button" class="ficha assombra" data-act="assombrar" data-v="' + j.id + '" aria-label="Assombrar ' + esc(j.nome) + '">' + av(j.id) + esc(j.nome) + tags + '</button>';
     return '<div class="ficha' + (j.vivo ? '' : ' fora') + '">' + av(j.id, j.vivo ? '' : 'fora') + esc(j.nome) + tags + '</div>';
   }).join('') + '</div>';
@@ -1080,7 +1080,7 @@ function mesaTV() {
   h += '<div class="mesa tvmesa">' + g.jogadores.map(function (j) {
     var tags = '';
     if (M.diz[j.id]) tags += '<small class="tag diz">diz: ' + PAPEL_DIZ[M.diz[j.id]] + '</small>';
-    if (j.vivo && g.alibis.indexOf(j.id) >= 0) tags += '<small class="tag">álibi</small>';
+    if (j.vivo && u.temAlibi(j.id)) tags += '<small class="tag">álibi</small>';
     if (nAc[j.id]) tags += '<small class="tag acu">acusado ×' + nAc[j.id] + '</small>';
     if (M.fant && M.fant[j.id]) tags += '<small class="tag fant">assombrado' + (M.fant[j.id] > 1 ? ' ×' + M.fant[j.id] : '') + '</small>';
     M.inv.forEach(function (x) { if (x.alvo === j.id) tags += '<small class="tag ' + (x.saiu ? 'acu' : 'ok') + '">' + esc(pessoaNome(x.de)) + ': ' + (x.saiu ? 'saiu' : 'ficou') + '</small>'; });

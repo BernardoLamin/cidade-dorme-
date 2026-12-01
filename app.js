@@ -71,7 +71,7 @@ var REGRAS_PARTIDA = [
   ['eventos', 'Eventos', 'Apagão, tempestade, nave... a partir da 2ª noite'],
   ['revelar', 'Revelar a carta', 'Mostra o papel de quem morre'],
   ['ultimasOn', 'Últimas palavras', 'Quem sai deixa um recado para a cidade'],
-  ['alibiOn', 'Álibis', 'Às vezes a cidade inocenta alguém'],
+  ['alibiOn', 'Álibis', 'Às vezes a cidade inocenta alguém por uma noite'],
   ['fantOn', 'Fantasmas', 'Quem morreu volta uma noite para espiar'],
   ['dueloOn', 'Duelo final', 'Com 3 vivos, voto aberto e muita tensão'],
   ['inv2', 'Dupla de investigadores', 'Com 8 jogadores e 2 assassinos: 2 investigadores que cruzam pistas']
@@ -312,7 +312,8 @@ function rostoDe(id) { return (S.avs && S.avs[id]) || (id % 8) + 1; }
 function rotDia(qual) { return S.g && S.g.duelo ? '<span class="duelorot">Duelo final</span> · ' + qual : 'Dia ' + S.g.dia + ' · ' + qual; }
 function avisoDuelo() { return S.g && S.g.duelo ? '<p class="duelotxt">Restam 3. Um deles mata. Esta votação decide a partida: se a cidade errar, não haverá outro dia.</p>' : ''; }
 function atual() { return J(S.fila[S.idx]); }
-function temAlibi(id) { return S.g.alibis.indexOf(id) >= 0; }
+/* a etiqueta de álibi só aparece no dia em que ele foi dado (vale para aquela noite) */
+function temAlibi(id) { return S.g.alibis.indexOf(id) >= 0 && (!S.g.alibiDia || S.g.alibiDia[id] === S.g.dia); }
 /* cena viva: a imagem respira (zoom lento); à noite passa neblina, de dia a luz se move */
 function cena(src, cls) {
   var tipo = /noite|lua/.test(src) ? 'noite' : /dia/.test(src) ? 'dia' : '';
@@ -1073,7 +1074,7 @@ var CD = window.CD = {
   S: S, Voz: Voz, render: render, TELAS: TELAS, ACOES: ACOES, AO_ENTRAR: AO_ENTRAR, SEM_SOM: SEM_SOM, Som: Som,
   PAPEIS: PAPEIS, EVENTOS: EVENTOS, NARRA_NOITE: NARRA_NOITE, NARRA_PISTA: NARRA_PISTA,
   u: { esc: esc, av: av, cena: cena, video: video, btn: btn, J: J, depois: depois, coracao: coracao, pararCoracao: pararCoracao,
-    mostrar: mostrar, texto: texto, avE: avE, anotacoesHtml: anotacoesHtml, textoVisao: textoVisao, cenaFx: cenaFx, cadernoHtml: cadernoHtml, parceiroInv: parceiroInv, regrasPartidaHtml: regrasPartidaHtml, salvarRegras: salvarRegras, REGRAS_PARTIDA: REGRAS_PARTIDA, rotDia: rotDia, avisoDuelo: avisoDuelo, venceu: venceu, festaCena: festaCena, vibrar: vibrar, somRevelacao: somRevelacao, eraTexto: eraTexto, lerLS: lerLS, gravarLS: gravarLS, online: online, um: um, limpar: limpar }
+    mostrar: mostrar, texto: texto, avE: avE, temAlibi: temAlibi, anotacoesHtml: anotacoesHtml, textoVisao: textoVisao, cenaFx: cenaFx, cadernoHtml: cadernoHtml, parceiroInv: parceiroInv, regrasPartidaHtml: regrasPartidaHtml, salvarRegras: salvarRegras, REGRAS_PARTIDA: REGRAS_PARTIDA, rotDia: rotDia, avisoDuelo: avisoDuelo, venceu: venceu, festaCena: festaCena, vibrar: vibrar, somRevelacao: somRevelacao, eraTexto: eraTexto, lerLS: lerLS, gravarLS: gravarLS, online: online, um: um, limpar: limpar }
 };
 window.__S = S;
 /* guarda as imagens já carregadas na memória: a carta não pisca em branco ao virar nem ao trocar de tela */
