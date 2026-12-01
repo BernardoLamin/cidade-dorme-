@@ -124,6 +124,7 @@
     if (a.revive != null && !g.jogadores[a.revive].vivo && a.revive !== eliminado) { g.jogadores[a.revive].vivo = true; revivido = a.revive; }
     /* quem volta dos mortos fica imune à acusação no dia em que volta */
     g.imune = revivido;
+    g.sairam = g.jogadores.filter(function (j) { return saiuNoite(j.id); }).map(function (j) { return j.id; });
     var fantasmas = (a.fant || []).map(function (f) { return { alvo: f.alvo, saiu: saiuNoite(f.alvo) }; });
     g.ultimaProtecao = a.protegido; g.dia++; g.votos = {};
     if (g.evento === 'nave') { var vv = vivos(g); g.abduzido = vv.length > 3 ? vv[Math.floor(rnd() * vv.length)].id : null; if (g.abduzido == null) g.evento = null; }
@@ -227,7 +228,8 @@
   /* pista: da um alibi publico a um vivo que nao e assassino, mantendo ao menos 2 inocentes em duvida */
   function pista(g, rnd) {
     rnd = rnd || Math.random;
-    var cand = vivos(g).filter(function (j) { return j.papel !== 'vilao' && g.alibis.indexOf(j.id) < 0; });
+    /* álibi só para quem de fato ficou em casa na última noite (médico, policial e anjo que agiram saíram) */
+    var cand = vivos(g).filter(function (j) { return j.papel !== 'vilao' && g.alibis.indexOf(j.id) < 0 && (g.sairam || []).indexOf(j.id) < 0; });
     if (cand.length < 4) return null;
     var id = cand[Math.floor(rnd() * cand.length)].id;
     g.alibis.push(id);
