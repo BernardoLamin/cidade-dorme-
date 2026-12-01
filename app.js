@@ -294,7 +294,7 @@ function parceiroInv(id) { return S.g.jogadores.filter(function (x) { return x.p
 var R_INV = { saiu: 'saiu de casa', ficou: 'ficou em casa', assassino: 'É ASSASSINO', naoassassino: 'não é assassino' };
 /* o que você viu ao vigiar a casa atacada: só você sabe (anotações pessoais) */
 var VISTO = { chapeu: 'usava chapéu, boné ou gorro', capuz: 'vestia moletom com capuz', grisalho: 'tinha cabelo grisalho', barba: 'tinha barba', pescoco: 'tinha algo no pescoço (cachecol, fones ou gola alta)', comprido: 'tinha cabelo comprido', jaqueta: 'usava jaqueta', colorido: 'vestia roupa colorida' };
-function textoVisao(v) { return v.traco ? 'Quem chegou na casa de ' + esc(J(v.alvo).nome) + ' ' + VISTO[v.traco] + '. Bate com: ' + v.quem.map(function (id) { return esc(J(id).nome); }).join(', ') + '.' : 'Você viu um vulto chegar na casa de ' + esc(J(v.alvo).nome) + ', mas estava escuro demais.'; }
+function textoVisao(v) { return v.traco ? 'De longe, deu para ver que quem chegou na casa de ' + esc(J(v.alvo).nome) + ' ' + VISTO[v.traco] + '... ou foi o que pareceu.' : 'Você viu um vulto perto da casa de ' + esc(J(v.alvo).nome) + ', mas estava escuro demais.'; }
 function anotacoesHtml(eu) {
   var vs = ((S.g && S.g.visoes) || []).filter(function (v) { return v.de === eu; }); if (!vs.length) return '';
   return '<span class="caderno anot"><b>Suas anotações</b>' + vs.map(function (v) { return '<span>Noite ' + v.n + ' · ' + textoVisao(v) + '</span>'; }).join('') + '<small>Só você sabe disso. Se contar, o assassino descobre que você viu.</small></span>';
@@ -651,7 +651,7 @@ var TELAS = {
     else card = '<div class="cartao revela" id="laudo"><img class="ico" src="' + A + 'protegido.svg" alt=""><h2 style="color:#146b34">Ninguém morreu esta noite</h2><p>' + (S.g.evento === 'festa' ? 'Com a cidade inteira na rua, ninguém teve coragem de atacar.' : 'Alguém chegou a tempo... ou algo deu errado para quem mata.') + '</p></div>';
     if (r.revivido != null) card += '<div class="cartao revela milagre">' + av(r.revivido, 'g') + '<h2 style="color:#b8860b">' + esc(J(r.revivido).nome) + ' voltou dos mortos!</h2><p>Uma luz dourada cruzou a cidade. O anjo apareceu esta noite. ' + (J(r.revivido).atacado ? 'Quem foi atacado à noite não é assassino. ' : '') + 'Hoje, ' + esc(J(r.revivido).nome) + ' não pode ser acusado.</p></div>';
     if (online()) ((S.g.visoes) || []).filter(function (v) { return v.de === S.me && v.n === S.g.noite; }).forEach(function (v) {
-      card += '<div class="cartao revela visao"><div><h2>Você estava de olho</h2><p>' + textoVisao(v) + '</p><p class="aviso">Só você vê isto. Anote e decida se vale contar.</p></div></div>';
+      card += '<div class="cartao revela visao"><div><h2>Um detalhe na escuridão</h2><p>' + textoVisao(v) + '</p><p class="aviso">Só você vê isto. Anote e decida se vale contar.</p></div></div>';
     });
     (r.fantasmas || []).forEach(function (f) {
       card += '<div class="cartao revela fantmsg"><img src="' + A + 'carta_fantasma.jpg" alt=""><div><h2>Um recado do além</h2><p>Um fantasma voltou esta noite e acompanhou <b>' + esc(J(f.alvo).nome) + '</b>: ' + (f.saiu ? 'viu a pessoa <b>SAIR de casa</b> no escuro.' : 'a pessoa <b>não saiu de casa</b>.') + '</p></div></div>';
