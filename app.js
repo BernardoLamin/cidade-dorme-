@@ -568,7 +568,7 @@ var TELAS = {
   },
   noiteIntro: function () {
     var fala = NARRA_NOITE[Math.min(S.g.noite, NARRA_NOITE.length) - 1];
-    var ev = S.g.evento, cenaN = ev === 'apagao' ? video('apagao.mp4', 'noite.jpg', 'apagao', 'data-som') : ev === 'lua' ? video('lua_sangue.mp4', 'lua_sangue_poster.jpg', '', 'loop data-som') : ev === 'festa' ? festaCena() : video('anoitecer.mp4', 'noite.jpg');
+    var ev = S.g.evento, cenaN = ev === 'apagao' ? video('apagao.mp4', 'noite.jpg', 'apagao', 'data-som') : ev === 'lua' ? video('lua_sangue.mp4', 'lua_sangue_poster.jpg', '', 'loop data-som') : ev === 'festa' ? festaCena() : S.g.noite === 1 ? video('abertura.mp4', 'abertura_poster.jpg') : video('anoitecer.mp4', 'noite.jpg');
     var cor = { apagao: '#b3141c', lua: '#b3141c', festa: '#7a55c7' }[ev];
     return ['noite', cenaN + '<div class="corpo centro"><p class="rotulo">Noite ' + S.g.noite + '</p><h1 tabindex="-1">' + (ev === 'festa' ? 'A cidade não dorme hoje' : 'A cidade dorme') + '</h1>' +
       '<p style="color:var(--fg);font-size:18px">' + fala + '</p>' +
