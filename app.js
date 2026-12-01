@@ -189,6 +189,39 @@ function trilhaDaTela() {
 document.addEventListener('visibilitychange', function () { if (document.hidden) { Trilha.parar(); Trilha.modo = null; } else trilhaDaTela(); });
 function vibrar(ms) { try { if (navigator.vibrate) navigator.vibrate(ms); } catch (e) {} }
 
+/* legenda animada do narrador: o que ele fala aparece na tela, com uma imagem que acompanha */
+var FALAS_NARRA = {"noite": "A cidade dorme.", "noite1": "As luzes se apagam uma a uma. Alguém nesta roda não pretende dormir.", "noite2": "A cidade está menor esta noite. E o perigo, mais perto.", "noite3": "Ninguém confia em mais ninguém. Tranquem as portas.", "noite4": "Poucas janelas ainda estão acesas. Talvez esta seja a última noite.", "ataque1": "Passos no escuro. Uma porta range. Ninguém viu nada.", "ataque2": "Uma sombra atravessa a rua. Um grito abafado. Depois, silêncio.", "ataque3": "Alguém bate a uma porta. Era a porta errada. Ou a porta certa.", "ataque4": "O vento apaga a última vela. A escolha já foi feita.", "acorda": "A cidade acorda. Todos abrem os olhos... será que todos?", "vitima": "Esta noite, alguém não acordou.", "salvo": "Ninguém morreu esta noite. O médico chegou a tempo.", "revive": "Um milagre. Alguém que tinha partido voltou para a cidade.", "pista": "Acharam uma pista.", "pista1": "Testemunhas confirmam: a luz da casa ficou acesa a noite inteira.", "pista2": "As pegadas na lama não batem com os sapatos.", "pista3": "O vigia da praça jura que essa pessoa não saiu de casa.", "pista4": "Um vizinho ouviu essa pessoa roncando na hora do crime.", "ev_apagao": "Apagão. A cidade está sem luz. O médico não consegue sair de casa esta noite.", "ev_tempestade": "Tempestade chegando. O céu fechou. O debate de hoje dura metade do tempo.", "ev_furia": "Dia de fúria. A cidade perdeu a paciência. Hoje, empate no julgamento condena.", "ev_carta": "Carta anônima. Alguém deixou um bilhete na praça: um destes três mata à noite.", "ev_nave": "A nave pousou. Uma nave levou alguém por hoje. Essa pessoa não vota e não pode ser acusada.", "ev_lua": "Lua de sangue. A proteção do médico não funciona esta noite. Mas o investigador enxerga a verdade inteira.", "ev_festa": "Festa na praça! A cidade inteira está na rua: ninguém consegue matar esta noite. Amanhã o debate dura mais.", "ev_testemunha": "Uma testemunha. Alguém da cidade viu uma coisa ontem à noite. Só essa pessoa sabe o quê... e pode ter se enganado.", "decide": "A cidade decide...", "culpado": "Culpado!", "absolvido": "Absolvido.", "vinganca": "O vingador não vai sozinho. Escolha quem cai com você.", "v_cidade": "A cidade venceu!", "v_assassino": "O assassino venceu.", "v_assassinos": "Os assassinos venceram.", "v_bobo": "O bobo enganou todo mundo. E venceu sozinho!", "chama_assassinos": "Assassinos... abram os olhos. A cidade é de vocês esta noite. Escolham quem não vai ver o sol nascer.", "chama_medico": "Médico, acorde. Alguém vai precisar de você antes do amanhecer. Escolha quem proteger.", "chama_investigador": "Investigador, abra os olhos. Uma casa, uma pergunta, uma verdade. Escolha bem.", "chama_outros": "Os outros... espiem pela janela, se tiverem coragem. Mas não façam barulho.", "fecha": "Todos fechem os olhos. A noite ainda não acabou.", "vitima2": "O sol nasceu... mas nem todos acordaram.", "vitima3": "Um grito corta a manhã. A cidade perdeu mais alguém.", "salvo2": "Hoje, a morte bateu na porta errada. Alguém foi salvo por um fio.", "ultimas": "Últimas palavras. A cidade escuta em silêncio.", "duelo": "Restam três. Um deles mente. Esta é a última chance da cidade.", "decide2": "Os votos estão na mesa. Não há volta.", "preso": "Esta noite, a lei agiu. Alguém dormiu atrás das grades."};
+var OLHO = function (cor, fecha) { return '<svg class="olho' + (fecha ? ' fecha' : '') + '" viewBox="0 0 64 40"><path d="M2 20C12 6 52 6 62 20 52 34 12 34 2 20z" fill="#fbeed6" stroke="#0b0a17" stroke-width="3"/><circle cx="32" cy="20" r="10" fill="' + cor + '" stroke="#0b0a17" stroke-width="2.5"/><circle cx="32" cy="20" r="4.5" fill="#0b0a17"/><circle cx="35" cy="17" r="2" fill="#fff"/><clipPath id="olhoC"><path d="M2 20C12 6 52 6 62 20 52 34 12 34 2 20z"/></clipPath><g clip-path="url(#olhoC)"><rect class="palpebra" x="0" y="0" width="64" height="40" fill="#c99a7a"/></g><path d="M2 20C12 6 52 6 62 20 52 34 12 34 2 20z" fill="none" stroke="#0b0a17" stroke-width="3"/></svg>'; };
+var ICO_NARRA = {
+  lua: '<svg viewBox="0 0 40 40"><path d="M26 4a16 16 0 1 0 10 22A13 13 0 0 1 26 4z" fill="#d9d4ff" stroke="#0b0a17" stroke-width="2.5"/></svg>',
+  luaV: '<svg viewBox="0 0 40 40"><path d="M26 4a16 16 0 1 0 10 22A13 13 0 0 1 26 4z" fill="#ff5a4f" stroke="#0b0a17" stroke-width="2.5"/></svg>',
+  sol: '<svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="8" fill="#ffc22e" stroke="#0b0a17" stroke-width="2.5"/><path d="M20 3v6M20 31v6M3 20h6M31 20h6M8 8l4 4M28 28l4 4M32 8l-4 4M12 28l-4 4" stroke="#ffc22e" stroke-width="3" stroke-linecap="round"/></svg>',
+  martelo: '<svg viewBox="0 0 40 40"><rect x="8" y="6" width="18" height="10" rx="2" transform="rotate(-35 17 11)" fill="#b8860b" stroke="#0b0a17" stroke-width="2.5"/><path d="M20 16l12 14" stroke="#0b0a17" stroke-width="5" stroke-linecap="round"/><path d="M20 16l12 14" stroke="#d9a441" stroke-width="2.5" stroke-linecap="round"/><rect x="4" y="32" width="20" height="5" rx="2" fill="#7a5a2a" stroke="#0b0a17" stroke-width="2"/></svg>',
+  raio: '<svg viewBox="0 0 40 40"><path d="M23 3L9 22h10l-3 15 15-21H21z" fill="#ffd34d" stroke="#0b0a17" stroke-width="2.5" stroke-linejoin="round"/></svg>',
+  estrela: '<svg viewBox="0 0 40 40"><path d="M20 3l5 11 12 1-9 8 3 12-11-6-11 6 3-12-9-8 12-1z" fill="#ffc22e" stroke="#0b0a17" stroke-width="2.5" stroke-linejoin="round"/></svg>'
+};
+function visualNarra(id) {
+  var cartaDe = { chama_assassinos: ['vilao', '#ff2a2a'], chama_medico: ['medico', '#2fbf6a'], chama_investigador: ['investigador', '#3d7bff'], chama_outros: ['inocente', '#b8860b'] }[id];
+  if (cartaDe) return '<span class="ncarta"><img src="' + A + PAPEIS[cartaDe[0]].carta + '" alt="">' + OLHO(cartaDe[1]) + '</span>';
+  if (id === 'fecha') return '<span class="nico">' + OLHO('#7a55c7', true) + '</span>';
+  var k = /^noite/.test(id) ? 'lua' : /^ataque/.test(id) ? 'luaV' : /^ev_/.test(id) ? 'raio' : /^v_/.test(id) ? 'estrela' : /decide|culpado|absolvido|ultimas|duelo|vinganca/.test(id) ? 'martelo' : 'sol';
+  return '<span class="nico i-' + k + '">' + ICO_NARRA[k] + '</span>';
+}
+var Legenda = (function () {
+  var el = null, tim = null;
+  return {
+    mostrar: function (id, dur) {
+      var txt = FALAS_NARRA[id]; if (!txt) return;
+      if (!el) { el = document.createElement('div'); el.className = 'narrador'; el.setAttribute('aria-live', 'polite'); document.body.appendChild(el); }
+      clearInterval(tim);
+      el.innerHTML = visualNarra(id) + '<p><span class="ndito"></span><span class="nresto">' + esc(txt) + '</span></p>';
+      el.className = 'narrador on' + (/^chama_|^fecha/.test(id) ? ' grande' : '');
+      var dito = el.querySelector('.ndito'), resto = el.querySelector('.nresto'), n = 0, passo = Math.max(18, (dur * 1000 * 0.92) / txt.length);
+      tim = setInterval(function () { n++; dito.textContent = txt.slice(0, n); resto.textContent = txt.slice(n); if (n >= txt.length) clearInterval(tim); }, passo);
+    },
+    esconder: function () { clearInterval(tim); if (el) el.className = 'narrador'; }
+  };
+})();
 /* narrador: falas gravadas (Gemini TTS, voz Charon) servidas pela função narra.
    Só narra um aparelho por sala: o modo local, a TV, ou o anfitrião quando não há TV. */
 var NARRA_URL = 'https://br-gentle-cell-bcimgw5n-narra.compute.c-16.us-east-1.aws.neon.tech/?a=';
@@ -225,8 +258,8 @@ var Voz = (function () {
       if (minha !== seq || !Som.ligado) return;
       var src = Som.ctx.createBufferSource(), g = Som.ctx.createGain();
       g.gain.value = 1; src.buffer = buf; src.playbackRate.value = 1.08; src.connect(g); g.connect(Som.ctx.destination);
-      src.onended = function () { if (atual === src) atual = null; proxima(minha); };
-      atual = src; src.start();
+      src.onended = function () { if (atual === src) { atual = null; if (!fila.length) Legenda.esconder(); } proxima(minha); };
+      atual = src; src.start(); Legenda.mostrar(id, buf.duration / 1.08);
     }, function () { proxima(minha); });
   }
   return {
@@ -238,7 +271,7 @@ var Voz = (function () {
     },
     /* baixa antes as falas que vêm a seguir, para não ter espera */
     preparar: function (ids) { if (!pode()) return; Som.init(); if (!Som.ctx) return; [].concat(ids).forEach(function (id) { carregar(id).catch(function () {}); }); },
-    calar: function () { seq++; fila = []; if (atual) { try { atual.stop(); } catch (e) {} atual = null; } }
+    calar: function () { Legenda.esconder(); seq++; fila = []; if (atual) { try { atual.stop(); } catch (e) {} atual = null; } }
   };
 })();
 function somRevelacao() { if (J(S.rev.id).papel === 'vilao') Som.vitoria(); else { Som.susto(); vibrar(300); } }
@@ -959,7 +992,7 @@ var AO_ENTRAR = {
   evento: function () { if (S.g.evento === 'tempestade') depois(400, function () { Som.trovao(); vibrar([60, 80, 200]); }); if (S.g.evento === 'nave') depois(600, function () { Som.tom(180, 2.5, 'sine', 0.15, 0, 900); });
     suspense(2600, function () { Som.martelo(); Voz.falar('ev_' + S.g.evento); }); },
   vinganca: function () { coracao(600); Voz.falar('vinganca'); },
-  noiteIntro: function () { Voz.preparar(['chama_assassinos', 'chama_medico', 'chama_investigador', 'chama_outros', 'fecha', 'ataque' + ((S.g.noite - 1) % 4 + 1), 'acorda', 'vitima', 'vitima2', 'vitima3', 'salvo']); if (S.g.evento === 'apagao') { Som.apagar(); vibrar([80, 120, 80]); } Voz.falar(['noite', 'noite' + Math.min(S.g.noite, NARRA_NOITE.length)].concat(S.g.evento === 'apagao' ? ['ev_apagao'] : [])); },
+  noiteIntro: function () { depois(2500, function () { Voz.preparar(['chama_assassinos', 'chama_medico', 'chama_investigador', 'chama_outros', 'fecha', 'ataque' + ((S.g.noite - 1) % 4 + 1), 'acorda', 'vitima', 'vitima2', 'vitima3', 'salvo']); }); if (S.g.evento === 'apagao') { Som.apagar(); vibrar([80, 120, 80]); } Voz.falar(['noite', 'noite' + Math.min(S.g.noite, NARRA_NOITE.length)].concat(S.g.evento === 'apagao' ? ['ev_apagao'] : [])); },
   debate: function () { Voz.preparar(['decide', 'decide2', 'culpado', 'absolvido', 'ultimas']); ligarRelogio(); if (S.g && S.g.duelo) { Voz.falar('duelo'); Som.rufar(1.4); vibrar([80, 60, 200]); sacudir(); } },
   ultimas: function () { Voz.falar('ultimas'); coracao(800); if (!online() || (S.ultimas && S.ultimas.texto == null)) ligarRelogio(); },
   cena: function () { suspense(2600, function () { Som.sino(); vibrar(120); }); },
