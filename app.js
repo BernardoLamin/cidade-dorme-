@@ -202,10 +202,21 @@ var Voz = (function () {
   }
   function carregar(id) {
     if (!cache[id]) cache[id] = fetch((CD.narraUrl || NARRA_URL) + id).then(function (r) { if (!r.ok) throw new Error('sem fala'); return r.arrayBuffer(); }).then(function (ab) {
-      return new Promise(function (ok, erro) { Som.ctx.decodeAudioData(ab, ok, erro); });
+      return new Promise(function (ok, erro) { Som.ctx.decodeAudioData(ab, ok, erro); }).then(encurtar);
     });
     cache[id].catch(function () { delete cache[id]; });
     return cache[id];
+  }
+  /* deixa a narração mais ágil: pausas longas viram pausas curtas (sem mudar a voz) */
+  function encurtar(buf) {
+    try {
+      var d = buf.getChannelData(0), sr = buf.sampleRate, max = Math.floor(sr * 0.28), lim = 0.012, out = new Float32Array(d.length), n = 0, quieto = 0, i;
+      for (i = 0; i < d.length; i++) {
+        if (Math.abs(d[i]) < lim) { quieto++; if (quieto > max) continue; } else quieto = 0;
+        out[n++] = d[i];
+      }
+      var b2 = Som.ctx.createBuffer(1, n, sr); b2.getChannelData(0).set(out.subarray(0, n)); return b2;
+    } catch (e) { return buf; }
   }
   function proxima(minha) {
     if (minha !== seq || !fila.length || !Som.ctx) return;
@@ -213,7 +224,7 @@ var Voz = (function () {
     carregar(id).then(function (buf) {
       if (minha !== seq || !Som.ligado) return;
       var src = Som.ctx.createBufferSource(), g = Som.ctx.createGain();
-      g.gain.value = 1; src.buffer = buf; src.connect(g); g.connect(Som.ctx.destination);
+      g.gain.value = 1; src.buffer = buf; src.playbackRate.value = 1.08; src.connect(g); g.connect(Som.ctx.destination);
       src.onended = function () { if (atual === src) atual = null; proxima(minha); };
       atual = src; src.start();
     }, function () { proxima(minha); });
@@ -225,6 +236,8 @@ var Voz = (function () {
       Som.init(); if (!Som.ctx) return;
       this.calar(); fila = [].concat(ids); proxima(seq);
     },
+    /* baixa antes as falas que vêm a seguir, para não ter espera */
+    preparar: function (ids) { if (!pode()) return; Som.init(); if (!Som.ctx) return; [].concat(ids).forEach(function (id) { carregar(id).catch(function () {}); }); },
     calar: function () { seq++; fila = []; if (atual) { try { atual.stop(); } catch (e) {} atual = null; } }
   };
 })();
@@ -946,8 +959,8 @@ var AO_ENTRAR = {
   evento: function () { if (S.g.evento === 'tempestade') depois(400, function () { Som.trovao(); vibrar([60, 80, 200]); }); if (S.g.evento === 'nave') depois(600, function () { Som.tom(180, 2.5, 'sine', 0.15, 0, 900); });
     suspense(2600, function () { Som.martelo(); Voz.falar('ev_' + S.g.evento); }); },
   vinganca: function () { coracao(600); Voz.falar('vinganca'); },
-  noiteIntro: function () { if (S.g.evento === 'apagao') { Som.apagar(); vibrar([80, 120, 80]); } Voz.falar(['noite', 'noite' + Math.min(S.g.noite, NARRA_NOITE.length)].concat(S.g.evento === 'apagao' ? ['ev_apagao'] : [])); },
-  debate: function () { ligarRelogio(); if (S.g && S.g.duelo) { Voz.falar('duelo'); Som.rufar(1.4); vibrar([80, 60, 200]); sacudir(); } },
+  noiteIntro: function () { Voz.preparar(['chama_assassinos', 'chama_medico', 'chama_investigador', 'chama_outros', 'fecha', 'ataque' + ((S.g.noite - 1) % 4 + 1), 'acorda', 'vitima', 'vitima2', 'vitima3', 'salvo']); if (S.g.evento === 'apagao') { Som.apagar(); vibrar([80, 120, 80]); } Voz.falar(['noite', 'noite' + Math.min(S.g.noite, NARRA_NOITE.length)].concat(S.g.evento === 'apagao' ? ['ev_apagao'] : [])); },
+  debate: function () { Voz.preparar(['decide', 'decide2', 'culpado', 'absolvido', 'ultimas']); ligarRelogio(); if (S.g && S.g.duelo) { Voz.falar('duelo'); Som.rufar(1.4); vibrar([80, 60, 200]); sacudir(); } },
   ultimas: function () { Voz.falar('ultimas'); coracao(800); if (!online() || (S.ultimas && S.ultimas.texto == null)) ligarRelogio(); },
   cena: function () { suspense(2600, function () { Som.sino(); vibrar(120); }); },
   defesa: ligarRelogio,
