@@ -660,7 +660,7 @@ var TELAS = {
       card += '<div class="cartao revela fantmsg"><img src="' + A + 'carta_fantasma.jpg" alt=""><div><h2>Um recado do além</h2><p>Um fantasma voltou esta noite e acompanhou <b>' + esc(J(f.alvo).nome) + '</b>: ' + (f.saiu ? 'viu a pessoa <b>SAIR de casa</b> no escuro.' : 'a pessoa <b>não saiu de casa</b>.') + '</p></div></div>';
     });
     if (r.preso != null) card += '<div class="cartao revela preso">' + av(r.preso) + '<h2 style="color:#1f6fb3;font-size:24px">' + esc(J(r.preso).nome) + ' passou a noite preso</h2><p>O policial fez sua prisão. O preso não agiu e ninguém pôde tocá-lo.</p></div>';
-    return ['dia', (r.revivido != null ? cenaFx('anjo') : r.preso != null ? cenaFx('policia') : video('amanhecer.mp4', 'dia.jpg')) + '<div class="corpo centro"><p class="rotulo">Dia ' + S.g.dia + '</p><h1 tabindex="-1">A cidade acorda</h1>' +
+    return ['dia', (r.revivido != null ? cenaFx('anjo') : r.preso != null ? cenaFx('policia') : r.salvo && r.eliminado == null ? video('salvo.mp4', 'salvo_poster.jpg') : video('amanhecer.mp4', 'dia.jpg')) + '<div class="corpo centro"><p class="rotulo">Dia ' + S.g.dia + '</p><h1 tabindex="-1">A cidade acorda</h1>' +
       '<p class="pulsa" id="sus" style="color:var(--fg);font-size:19px">Todos abrem os olhos...</p>' + card +
       '<p class="revela">Restam ' + n + ' jogadores.</p><div class="cresce"></div>' +
       '<button type="button" class="btn revela" data-act="aposAmanhecer">' + (r.eliminado != null ? textoAposMorte('Continuar') : 'Continuar') + '</button></div>'];
