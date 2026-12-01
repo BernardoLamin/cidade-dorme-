@@ -1,7 +1,7 @@
 /* Cidade Dorme: motor de regras (sem interface) */
 (function (root) {
   'use strict';
-  var QUEM_SAI = { vilao: true, medico: true, policial: true, anjo: true };
+  var QUEM_SAI = { vilao: true, medico: true, investigador: true, policial: true, anjo: true };
   var EXTRAS = ['vingador', 'anjo', 'policial', 'bobo'];
 
   function embaralhar(a, rnd) {
@@ -100,6 +100,7 @@
       if (preso0 === id) return false;
       if (p === 'vilao') return true;
       if (p === 'medico') return prot0 != null;
+      if (p === 'investigador') return (a.invs || {})[id] != null;
       if (p === 'policial') return preso0 != null;
       if (p === 'anjo') return rev0 != null;
       return false;
@@ -228,7 +229,7 @@
   /* pista: da um alibi publico a um vivo que nao e assassino, mantendo ao menos 2 inocentes em duvida */
   function pista(g, rnd) {
     rnd = rnd || Math.random;
-    /* álibi só para quem de fato ficou em casa na última noite (médico, policial e anjo que agiram saíram) */
+    /* álibi só para quem de fato ficou em casa na última noite (médico, investigador, policial e anjo que agiram saíram) */
     var cand = vivos(g).filter(function (j) { return j.papel !== 'vilao' && g.alibis.indexOf(j.id) < 0 && (g.sairam || []).indexOf(j.id) < 0; });
     if (cand.length < 4) return null;
     var id = cand[Math.floor(rnd() * cand.length)].id;

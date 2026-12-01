@@ -7,7 +7,7 @@ var PAPEIS = {
   medico: { nome: 'Médico', titulo: 'Você é o Médico', era: 'era o Médico', cor: '#5fe08a', chip: ['#5fe08a', '#15131f'], carta: 'carta_medico.jpg',
     desc: 'Toda noite, escolha alguém para proteger do ataque. Você pode se proteger, mas não duas noites seguidas.' },
   investigador: { nome: 'Investigador', titulo: 'Você é o Investigador', era: 'era o Investigador', cor: '#9db4ff', chip: ['#3d4a73', '#fff'], carta: 'carta_investigador.jpg',
-    desc: 'Toda noite, investigue alguém e descubra se a pessoa saiu de casa. Quem sai, agiu: assassino, médico, policial ou anjo.' },
+    desc: 'Toda noite, investigue alguém e descubra se a pessoa saiu de casa. Quem sai, agiu: assassino, médico, investigador, policial ou anjo.' },
   inocente: { nome: 'Inocente', titulo: 'Você é Inocente', era: 'era Inocente', cor: '#ffc22e', chip: ['#ffc22e', '#15131f'], carta: 'carta_inocente.jpg',
     desc: 'Você não age à noite. De dia, observe, debata e vote para descobrir quem mata.' },
   vingador: { nome: 'Vingador', titulo: 'Você é o Vingador', era: 'era o Vingador', cor: '#ff9a3d', chip: ['#c2410c', '#fff'], carta: 'carta_vingador.jpg',
@@ -639,7 +639,7 @@ var TELAS = {
     return ['noite', '<div class="corpo centro" style="padding-top:30px"><p class="rotulo">Noite ' + S.g.noite + ' · só o investigador vê</p><h1 tabindex="-1">Sua investigação</h1>' +
       '<div class="cartao"><img class="ico" src="' + A + (saiu ? 'saiu_de_casa.svg' : 'ficou_em_casa.svg') + '" alt="">' +
       '<h2>' + esc(a.nome) + (saiu ? ' saiu de casa' : ' ficou em casa') + '</h2>' +
-      '<p>' + (saiu ? 'Quem sai de casa agiu durante a noite: é assassino, médico, policial ou anjo.' : 'Quem fica em casa não agiu durante a noite: não é assassino.') + '</p></div>' +
+      '<p>' + (saiu ? 'Quem sai de casa agiu durante a noite: é assassino, médico, investigador, policial ou anjo.' : 'Quem fica em casa não agiu durante a noite: não é assassino.') + '</p></div>' +
       '<div class="cresce"></div>' + btn('proximo', online() ? 'Guardar segredo' : 'Guardar segredo e passar') + '</div>'];
   },
   ataque: function () {
@@ -724,7 +724,7 @@ var TELAS = {
     var j = J(S.pista), fala = NARRA_PISTA[(S.g.dia - 1) % NARRA_PISTA.length];
     return ['dia', cena('dia.jpg', 'baixa') + '<div class="corpo centro"><p class="rotulo">Dia ' + S.g.dia + ' · pista do crime</p><h1 tabindex="-1">Acharam uma pista</h1>' +
       '<p class="pulsa" id="sus" style="color:var(--fg);font-size:19px">Os moradores vasculham a cena do crime...</p>' +
-      '<div class="cartao revela" id="laudo" style="background:#fff">' + av(j.id, 'g') + '<h2 style="color:#146b34">' + esc(j.nome) + ' tem um álibi</h2><p>' + fala + ' ' + esc(j.nome) + ' não matou ninguém.</p>' +
+      '<div class="cartao revela" id="laudo" style="background:#fff">' + av(j.id, 'g') + '<h2 style="color:#146b34">' + esc(j.nome) + ' tem um álibi</h2><p>' + fala + ' ' + esc(j.nome) + ' não é o assassino: ficou em casa ontem à noite.</p>' +
       (S.pista2 != null ? '<p style="margin-top:6px"><b>' + esc(J(S.pista2).nome) + '</b> também tem álibi.</p>' : '') + '</div>' +
       '<div class="cresce"></div>' + btn('aposPista', 'Ir para o debate', 'revela') + '</div>'];
   },
@@ -796,7 +796,7 @@ var TELAS = {
 /* ---------- como jogar (painel por cima de qualquer tela) ---------- */
 var REGRAS = [
   ['O objetivo', 'Um assassino (ou dois, com 8 jogadores) se esconde entre os moradores. A cidade vence se eliminar todos os assassinos. Os assassinos vencem quando ficam em número igual ao dos outros.'],
-  ['Os papéis', '<b>Assassino:</b> toda noite escolhe uma vítima. De dia, finge ser inocente.<br><b>Médico:</b> toda noite protege alguém do ataque (pode se proteger, mas não duas noites seguidas).<br><b>Investigador:</b> toda noite descobre se alguém saiu de casa. Quem sai é assassino ou médico.<br><b>Inocente:</b> não age à noite; debate e vota.<br><br><b>Papéis extras</b> (sorteados a cada partida: 1 com até 6 jogadores, 2 com 7 ou 8):<br><b>Vingador:</b> se for eliminado, leva alguém junto.<br><b>Anjo:</b> uma vez na partida, traz de volta alguém que morreu.<br><b>Policial:</b> uma vez na partida, prende alguém à noite: o preso não age e não pode morrer.<br><b>Bobo:</b> joga sozinho e vence se for condenado no julgamento.<br><br>O investigador vê quem saiu de casa: assassino, médico, policial e anjo saem.'],
+  ['Os papéis', '<b>Assassino:</b> toda noite escolhe uma vítima. De dia, finge ser inocente.<br><b>Médico:</b> toda noite protege alguém do ataque (pode se proteger, mas não duas noites seguidas).<br><b>Investigador:</b> toda noite sai para investigar alguém e descobre se a pessoa saiu de casa. Quem sai agiu: assassino, médico, investigador, policial ou anjo (os três últimos só nas noites em que usam o poder).<br><b>Álibi:</b> a pessoa ficou em casa naquela noite, então NÃO é assassino (vale para a partida toda). Ela ainda pode sair em outras noites se for médico, investigador, policial ou anjo.<br><b>Inocente:</b> não age à noite; debate e vota.<br><br><b>Papéis extras</b> (sorteados a cada partida: 1 com até 6 jogadores, 2 com 7 ou 8):<br><b>Vingador:</b> se for eliminado, leva alguém junto.<br><b>Anjo:</b> uma vez na partida, traz de volta alguém que morreu.<br><b>Policial:</b> uma vez na partida, prende alguém à noite: o preso não age e não pode morrer.<br><b>Bobo:</b> joga sozinho e vence se for condenado no julgamento.<br><br>O investigador vê quem saiu de casa: assassino, médico, policial e anjo saem.'],
   ['A noite', 'Todo mundo escolhe alguém em segredo, até quem não tem poder, para ninguém se entregar pelo tempo de tela. Depois vem o ataque.'],
   ['O dia', '1. A cidade descobre quem morreu. Se a opção estiver ligada, a carta da vítima é revelada; senão, só no fim.<br>2. Uma pista dá álibi a alguém que com certeza não é assassino.<br>3. Debate com tempo marcado: acuse, defenda, minta.<br>4. Cada um acusa alguém em segredo. O mais acusado vai a julgamento (empate: ninguém).<br>5. O acusado tem tempo para se defender (30 segundos num celular só, 1 minuto online).<br>6. A cidade vota culpado ou inocente. Empate absolve. Condenado sai e sua carta é revelada.'],
   ['Modo TV', 'Quer jogar na sala? Crie a sala no celular. Na TV (ou num notebook ligado nela), abra o jogo, digite o código e toque em <b>Usar esta tela como TV</b>. A TV mostra a noite, as mortes, as cartas reveladas, o debate e os votos; cada celular fica só com o que é secreto: sua carta, sua ação e seu voto.'],
