@@ -549,7 +549,15 @@ app.addEventListener('click', function (e) {
   if (b.dataset.act === 'regras') { abrirRegras(); return; }
   if (b.dataset.act === 'rpAbrir') { S.rpAberto = !S.rpAberto; render(false); return; }
   if (b.dataset.act === 'instalar') { instalar(); return; }
-  if (b.dataset.act === 'testarVoz') { Som.ligado = true; Som.init(); Som.destravar(); var sm = b.querySelector('small'); sm.textContent = 'Tocando...'; Voz.testar(function (m) { sm.textContent = m; }); return; }
+  if (b.dataset.act === 'testarVoz') {
+    var sm = b.querySelector('small'), tit = b.querySelector('b'), ic = b.querySelector('.rpcheck');
+    var parado = function (m) { b.removeAttribute('data-tocando'); tit.textContent = 'Testar a narração'; ic.textContent = '▶'; if (m) sm.textContent = m; };
+    if (b.hasAttribute('data-tocando')) { Voz.calar(); parado('Parado.'); return; }
+    Som.ligado = true; Som.init(); Som.destravar();
+    b.setAttribute('data-tocando', ''); tit.textContent = 'Parar a narração'; ic.textContent = '■'; sm.textContent = 'Tocando...';
+    Voz.testar(function (m) { if (b.hasAttribute('data-tocando')) parado(m); });
+    return;
+  }
   if (b.dataset.act === 'togNarra') { gravarLS('narra', lerLS('narra', '1') === '1' ? '0' : '1'); if (lerLS('narra', '1') !== '1') Voz.calar(); render(false); return; }
   if (b.dataset.act === 'pedirSair') { pedirSair(); return; }
   if (CD.interceptar && CD.interceptar(b.dataset.act, b)) return;
