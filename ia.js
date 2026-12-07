@@ -225,9 +225,10 @@ function escolherNoite(v, mem) {
   }
   if (me.papel === 'anjo') {
     if (g.noite < 2 || Math.random() < 0.3) return null;
-    var bons = alvos.filter(function (a) { return a.papel === 'medico' || a.papel === 'investigador' || a.papel === 'policial'; });
-    var ok = alvos.filter(function (a) { return a.papel !== 'vilao' && a.papel !== 'bobo'; });
-    return (bons[0] || ok[0] || { id: null }).id;
+    /* quem mais faz falta: quem parecia ameaça para os assassinos e quem a cidade menos desconfiava */
+    var melhorA = null, valA = -Infinity;
+    alvos.forEach(function (a) { var sc = (mem.ameaca[a.id] || 0) * 2 - (mem.susp[a.id] || 0) + (a.atacado ? 1 : 0) + Math.random() * 0.5; if (sc > valA) { valA = sc; melhorA = a.id; } });
+    return melhorA;
   }
   if (me.papel === 'investigador') {
     /* dupla: às vezes segue o parceiro para cruzar as pistas */
@@ -276,7 +277,7 @@ function sistemaPrompt(v, slot) {
   var objetivo = me.papel === 'vilao'
     ? 'Você quer que a cidade elimine inocentes. Minta com naturalidade, desvie suspeitas, jogue a culpa em outros e nunca admita ser assassino. Você pode até fingir ser o investigador. ' + (parceiro ? 'Seu parceiro assassino é ' + parceiro + ': nunca o acuse e defenda-o com sutileza.' : '')
     : me.papel === 'bobo' ? 'Você é o Bobo e joga sozinho: só vence se a cidade te CONDENAR no julgamento. Pareça suspeito de forma convincente (contradiga-se um pouco, defenda-se mal, acuse sem motivo), mas sem confessar nada e sem dizer que é o Bobo.'
-    : 'Você quer descobrir o assassino. Use as pistas e desconfie de contradições. ' + (me.papel === 'medico' || me.papel === 'investigador' || me.papel === 'policial' || me.papel === 'anjo' ? 'Revelar seu papel pode ajudar a cidade, mas te torna alvo; só revele se valer a pena.' : '');
+    : 'Você quer descobrir o assassino. Use as pistas e desconfie de contradições. ' + (ESTRATEGIA[me.papel] || '');
   return 'Você é ' + me.nome + ', morador da cidade num jogo de dedução social chamado "Cidade Dorme", conversando por chat com pessoas reais. Personalidade: ' + p.jeito + '.\n' +
     'Regras: à noite o assassino mata alguém; o médico protege uma pessoa; o investigador descobre se alguém "saiu de casa" (assassino, médico, investigador, policial e anjo saem, os outros ficam); o vingador leva alguém junto quando morre; o anjo pode ressuscitar alguém uma vez; o policial pode prender alguém uma noite; o bobo vence sozinho se for condenado. ' +
     'De dia todos debatem; depois cada um acusa alguém em segredo, o mais acusado faz uma defesa e a cidade vota culpado ou inocente.\n' +
@@ -342,6 +343,15 @@ function falaPronta(v, mem, tipo, extra) {
   if (s.id != null && (s.val > 1.5 || Math.random() < 0.25)) return preencher(sortear(F.acusar), g.jogadores[s.id].nome);
   return sortear(F.geral);
 }
+/* cartas especiais: cada papel joga com a sua estratégia */
+var ESTRATEGIA = {
+  medico: 'Como Médico: proteja quem parece valioso para a cidade (quem revelou ser investigador, quem os assassinos devem querer matar) ou você mesmo se estiver ameaçado. Não se revele cedo; se salvar alguém, pode contar depois para ganhar confiança ("protegi fulano e ele não morreu"), sabendo que vira alvo.',
+  investigador: 'Como Investigador: guarde os resultados até eles servirem. Revele quando alguém que você viu sair de casa estiver se fazendo de santo, ou quando um inocente que você viu ficar em casa estiver sendo acusado. Diga em que noite investigou.',
+  policial: 'Como Policial: à noite prenda quem a conversa mais aponta com bons motivos. Se a prisão salvou alguém ou pegou um assassino, use isso no debate. Não se revele à toa.',
+  anjo: 'Como Anjo: você pode ressuscitar uma pessoa uma vez. Pense em quem faz falta para a cidade (quem ajudava a achar o assassino). Pode insinuar que tem um trunfo, sem dizer qual.',
+  vingador: 'Como Vingador: se você morrer, leva alguém junto. Você pode avisar que "quem me matar vai se arrepender" para assustar os assassinos, e preste atenção em quem você levaria.',
+  inocente: 'Como cidadão comum, você não tem poder: sua arma é a conversa. Faça perguntas, cruze o que cada um disse e ajude a cidade a pensar.'
+};
 var SITUACAO = {
   debate: 'O debate do dia está acontecendo e chegou sua vez de falar. Continue a conversa: responda à última mensagem de outra pessoa.',
   acusado: 'Acabaram de te acusar na frente de todos e você ganhou a palavra para responder. Defenda-se respondendo diretamente a quem acusou.',
@@ -606,8 +616,17 @@ IA.aoChat = function (m, api) {
     });
     /* quem diz que investigou vira ameaça (uma vez por mensagem) */
     if (/investiguei|sou (o )?investigador/.test(txt) && (me.papel === 'vilao' || me.papel === 'medico')) mem.ameaca[m.de] = (mem.ameaca[m.de] || 0) + (me.papel === 'vilao' ? 3 : 2);
-    if (citou && api.podeEscrever(i).cidade && (!m.bot || Math.random() < 0.35) && uma(mem, 'resp' + m.id)) Ritmo.pedir(api, i, 'mencionado', m.bot ? null : { nome: m.nome, texto: m.texto }, m.bot ? 2 : 3);
+    /* falaram de mim: responde (entre agentes também, para virar diálogo de verdade, com um limite para não virar loop) */
+    if (citou && api.podeEscrever(i).cidade && (!m.bot || (Math.random() < 0.75 && conversaEntreAgentes())) && uma(mem, 'resp' + m.id)) Ritmo.pedir(api, i, 'mencionado', { nome: m.nome, texto: m.texto, de: m.de }, m.bot ? 3 : 4);
   });
+  /* um agente perguntou algo ao grupo: outro agente responde */
+  if (m.bot && m.canal === 'cidade' && ehPergunta(m.texto) && G.tela === 'debate' && Math.random() < 0.7) {
+    var cit2 = G.slots.some(function (s2, x) { return x !== m.de && m.texto.toLowerCase().indexOf(s2.nome.toLowerCase()) >= 0; });
+    if (!cit2 && conversaEntreAgentes()) {
+      var resp = G.slots.map(function (s2, x) { return x; }).filter(function (x) { return G.slots[x].bot && x !== m.de && api.podeEscrever(x).cidade; });
+      if (resp.length) Ritmo.pedir(api, sortear(resp), 'pergunta', { nome: m.nome, texto: m.texto, de: m.de }, 3);
+    }
+  }
   /* pergunta de uma pessoa para o grupo: 1 a 3 agentes respondem de verdade */
   if (!m.bot && m.canal === 'cidade' && ehPergunta(m.texto)) {
     var citados = G.slots.filter(function (s, x) { return s.bot && m.texto.toLowerCase().indexOf(s.nome.toLowerCase()) >= 0; });
@@ -623,6 +642,12 @@ IA.aoChat = function (m, api) {
     aptos.slice(0, quantos).forEach(function (x, n) { Ritmo.pedir(api, x, 'pergunta', { nome: m.nome, texto: m.texto, de: m.de }, n === 0 ? 4 : 3); });
   }
 };
+/* no máximo 5 respostas entre agentes por minuto: conversa viva sem virar loop */
+function conversaEntreAgentes() {
+  var agora = Date.now(); Ritmo.bb = (Ritmo.bb || []).filter(function (t) { return agora - t < 60000; });
+  if (Ritmo.bb.length >= 5) return false;
+  Ritmo.bb.push(agora); return true;
+}
 function ehPergunta(t) { return /\?\s*$/.test(t) || /^\s*(quem|qual|quais|vão|vai|vocês|voces|alguém|alguem|o que|oq|por ?que|pq|cadê|cade|onde|como|e aí|e ai|e vocês|e voces|tem alguém)\b/i.test(t); }
 IA.testar = function () {
   IA.status = 'testando'; definirStatus('testando');
