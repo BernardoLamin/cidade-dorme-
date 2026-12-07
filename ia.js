@@ -201,6 +201,8 @@ function escolherNoite(v, mem) {
   if (me.papel === 'vilao') {
     if (g.acoes.ataque != null && alvos.some(function (a) { return a.id === g.acoes.ataque; })) return g.acoes.ataque;
     if (mem.alvoParceiro != null && alvos.some(function (a) { return a.id === mem.alvoParceiro; })) return mem.alvoParceiro;
+    /* o que o agente propôs no chat secreto é o que ele escolhe */
+    if (mem.ideia && mem.ideia.noite === g.noite && alvos.some(function (a) { return a.id === mem.ideia.id; })) return mem.ideia.id;
     var melhor = null, val = -Infinity;
     alvos.forEach(function (a) {
       /* gente de verdade não deve ser sempre a primeira a cair: nas primeiras noites o agente prefere outro alvo */
@@ -370,6 +372,8 @@ var SITUACAO = {
 };
 function canalDe(tipo) { return tipo === 'noite' || tipo === 'secreto' ? 'assassinos' : tipo === 'mortos' ? 'mortos' : tipo === 'invest' || tipo === 'fimInv' ? 'investigacao' : 'cidade'; }
 /* gera a fala (Gemini ou pronta) e devolve {texto, origem}; quem envia é o ritmo da conversa */
+/* a IA às vezes solta letras de outro alfabeto no meio da palavra: fica só o que é português */
+function limparTexto(t) { return String(t).replace(/[^\u0000-\u024F\u2010-\u2026\s]/g, '').replace(/\s{2,}/g, ' ').trim(); }
 function compor(api, i, tipo, extra) {
   var G = api.G(); if (!G || !G.g) return Promise.resolve(null);
   var slot = G.slots[i]; if (!slot || !slot.bot) return Promise.resolve(null);
@@ -394,7 +398,7 @@ function compor(api, i, tipo, extra) {
     var daIA = !!(r && typeof r.mensagem === 'string' && r.mensagem.trim());
     /* IA no ar mas sem resposta desta vez: o agente fica quieto em vez de usar fala pronta */
     if (!daIA && iaViva()) return null;
-    var texto = daIA ? r.mensagem.trim() : falaPronta(v2, mem, tipo === 'acusado' ? 'mencionado' : tipo, extra);
+    var texto = daIA ? limparTexto(r.mensagem) : falaPronta(v2, mem, tipo === 'acusado' ? 'mencionado' : tipo, extra);
     var alvo = null;
     if (r && r.suspeito) {
       alvo = v2.g.jogadores.filter(function (j) { return j.nome.toLowerCase() === String(r.suspeito).toLowerCase().trim(); })[0];
@@ -524,7 +528,7 @@ IA.tick = function (api) {
     else if (v.tela === 'acao' && uma(mem, k)) {
       var parceiroHumano = me.papel === 'vilao' && G.slots.some(function (s, x) { return x !== i && !s.bot && v.g.jogadores[x].papel === 'vilao' && v.g.jogadores[x].vivo; });
       var espera = parceiroHumano ? entre(9000, 14000) : entre(2500, 7000);
-      if (parceiroHumano) { var ideia = escolherNoite(v, mem); if (ideia != null) agendar(entre(1500, 3500), function () { Ritmo.pedir(api, i, 'noite', ideia, 2); }); }
+      if (parceiroHumano) { var ideia = escolherNoite(v, mem); if (ideia != null) mem.ideia = { noite: v.g.noite, id: ideia }; if (ideia != null) agendar(entre(1500, 3500), function () { Ritmo.pedir(api, i, 'noite', ideia, 2); }); }
       agendar(espera, function () { var v2 = api.viewFor(i); if (v2.tela === 'acao') api.hostAcao(i, 'agir', null, escolherNoite(v2, mem)); });
     } else if (v.tela === 'investigacao' && uma(mem, k)) agendar(entre(1200, 2500), function () { api.hostAcao(i, 'visto'); });
     else if (v.tela === 'voto' && uma(mem, k)) agendar(entre(4000, 11000), function () { var v2 = api.viewFor(i); if (v2.tela === 'voto') { aprender(v2, mem); api.hostAcao(i, 'votar', null, escolherAcusacao(v2, mem)); } });

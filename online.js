@@ -1302,12 +1302,12 @@ function renderChat(forcar) {
   if (S.modo === 'tv') { if (chat) chat.root.hidden = true; feedTV(); return; }
   var ativo = u.online() && S.tela !== 'menu' && S.tela !== 'conectando';
   chat.root.hidden = !ativo;
-  if (!ativo) return;
+  if (!ativo) { document.body.classList.remove('chatab'); return; }
   var canais = S.chatCanais && S.chatCanais.length ? S.chatCanais : ['cidade'];
   if (canais.indexOf(S.chatCanal) < 0) S.chatCanal = canais[0];
   chat.badge.hidden = !S.naoLidas; chat.badge.textContent = S.naoLidas > 9 ? '9+' : (S.naoLidas || '');
   chat.btn.setAttribute('aria-expanded', String(!!S.chatAberto));
-  chat.painel.hidden = !S.chatAberto;
+  chat.painel.hidden = !S.chatAberto; document.body.classList.toggle('chatab', !!S.chatAberto);
   if (!S.chatAberto && !forcar) return;
   S.novasCanal = S.novasCanal || {}; if (S.chatAberto) S.novasCanal[S.chatCanal] = 0;
   chat.tabs.innerHTML = canais.map(function (c) { var n = c === S.chatCanal ? 0 : (S.novasCanal[c] || 0); return '<button type="button" role="tab" data-canal="' + c + '" aria-selected="' + (c === S.chatCanal) + '">' + CANAIS[c] + (n ? ' <span class="tabnovas" aria-label="' + n + ' novas">' + (n > 9 ? '9+' : n) + '</span>' : '') + '</button>'; }).join('');

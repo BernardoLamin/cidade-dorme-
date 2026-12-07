@@ -224,7 +224,6 @@ input.codigo{text-transform:uppercase;letter-spacing:4px}
 @media (prefers-reduced-motion:reduce){.digita i{animation:none}}
 .som.sairbtn{right:118px}
 .som.legbtn{right:172px}.som.legbtn[aria-pressed=false]{opacity:.7}
-body.narrando .chattoast{top:calc(env(safe-area-inset-top,0px) + 140px)}
 #sairDlg{position:fixed;inset:0;z-index:10;background:rgba(11,10,23,.75);display:grid;place-items:center;padding:20px}
 .saircaixa{width:min(400px,100%);background:#fbeed6;color:#15131f;border:3px solid #0b0a17;border-radius:22px;box-shadow:0 6px 0 #0b0a17;padding:20px;display:flex;flex-direction:column;gap:10px}
 .saircaixa h2{margin:0;font-size:26px;color:#15131f}.saircaixa p{margin:0 0 6px;color:#3b3552;font-weight:700}
@@ -422,8 +421,9 @@ body.tv #app > .corpo:first-child{padding-top:4vh !important}
 @keyframes feixeD{from{transform:rotate(-40deg)}to{transform:rotate(24deg)}}
 @keyframes achado{60%{transform:translate(-50%,-50%) scale(1.6)}100%{transform:translate(-50%,-50%) scale(1)}}
 @media (prefers-reduced-motion:reduce){.fx i{animation:none!important}.fx-anjo .pena,.fx-anjo .faisca{display:none}.fx-viloes .sombra{transform:none}.fx-cruz .achado{transform:translate(-50%,-50%) scale(1)}}
-.narrador{position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 74px);transform:translate(-50%,-12px);width:min(84vw,440px);display:flex;align-items:center;gap:8px;padding:6px 12px 6px 8px;border-radius:999px;background:rgba(14,12,28,.82);border:1.5px solid rgba(255,255,255,.12);box-shadow:0 6px 18px rgba(0,0,0,.35);color:#fbeed6;z-index:60;opacity:0;pointer-events:none;transition:opacity .3s,transform .3s}
+.narrador{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 104px);transform:translate(-50%,12px);width:min(84vw,440px);display:flex;align-items:center;gap:8px;padding:6px 12px 6px 8px;border-radius:999px;background:rgba(14,12,28,.82);border:1.5px solid rgba(255,255,255,.12);box-shadow:0 6px 18px rgba(0,0,0,.35);color:#fbeed6;z-index:60;opacity:0;pointer-events:none;transition:opacity .3s,transform .3s}
 .narrador.on{opacity:1;transform:translate(-50%,0)}
+body.chatab .narrador{bottom:calc(min(72vh,620px) + 10px)}
 .narrador p{margin:0;font-size:13px;line-height:1.25;font-weight:700;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}.narrador .nresto{opacity:.3}
 .narrador .nico{flex:none;width:28px;height:28px;display:grid;place-items:center}.narrador .nico svg{width:24px;height:24px}
 .narrador .i-lua svg,.narrador .i-luaV svg{animation:balanca 3s ease-in-out infinite}.narrador .i-sol svg{animation:gira 8s linear infinite}.narrador .i-martelo svg{animation:martela 1.2s ease-in-out infinite;transform-origin:80% 80%}.narrador .i-raio svg{animation:pulsa 1s infinite}.narrador .i-estrela svg{animation:gira 4s linear infinite}
