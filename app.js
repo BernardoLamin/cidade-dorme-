@@ -61,7 +61,7 @@ try { var hm = /[#&]chave=([^&]+)/.exec(location.hash); if (hm) { gravarLS('iach
 var tokenSalvo = lerLS('token', '');
 if (!tokenSalvo) { tokenSalvo = Math.random().toString(36).slice(2) + Date.now().toString(36); gravarLS('token', tokenSalvo); }
 var salaUrl = ''; try { salaUrl = (new URLSearchParams(location.search).get('sala') || '').toUpperCase().slice(0, 4); } catch (e) {}
-var S = { tela: 'menu', modo: 'local', souHost: false, me: 0, lobby: [], esperando: [], chat: [], chatCanais: [], chatPode: {}, nomeOnline: lerLS('nome', ''), meuAv: Number(lerLS('avatar', '1')) || 1, avs: null, codigo: salaUrl, token: tokenSalvo, iaChave: lerLS('iachave', ''), nBots: 5, erro: '', n: 6, nA: 1, vingador: true, eventos: true, revelar: true, inv2: true, ultimasOn: true, alibiOn: true, fantOn: true, dueloOn: true, voz: false, nomes: ['', '', '', '', '', '', '', ''], minutos: 2, g: null, fase: null, fila: [], idx: 0, sel: undefined, virada: false };
+var S = { tela: 'menu', modo: 'local', souHost: false, me: 0, lobby: [], esperando: [], chat: [], chatCanais: [], chatPode: {}, nomeOnline: lerLS('nome', ''), semLegenda: !!lerLS('semLegenda', ''), meuAv: Number(lerLS('avatar', '1')) || 1, avs: null, codigo: salaUrl, token: tokenSalvo, iaChave: lerLS('iachave', ''), nBots: 5, erro: '', n: 6, nA: 1, vingador: true, eventos: true, revelar: true, inv2: true, ultimasOn: true, alibiOn: true, fantOn: true, dueloOn: true, voz: false, nomes: ['', '', '', '', '', '', '', ''], minutos: 2, g: null, fase: null, fila: [], idx: 0, sel: undefined, virada: false };
 var relogio = null, esperas = [], batimento = null;
 var calmo = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 function um() { return S.nA === 1; }
@@ -231,7 +231,8 @@ var Legenda = (function () {
   var el = null, tim = null;
   return {
     mostrar: function (id, dur) {
-      var txt = FALAS_NARRA[id]; if (!txt) return;
+      var txt = FALAS_NARRA[id]; if (!txt || S.semLegenda) return;
+      document.body.classList.add('narrando');
       if (!el) { el = document.createElement('div'); el.className = 'narrador'; el.setAttribute('aria-live', 'polite'); document.body.appendChild(el); }
       clearInterval(tim);
       el.innerHTML = visualNarra(id) + '<p><span class="ndito"></span><span class="nresto">' + esc(txt) + '</span></p>';
@@ -239,7 +240,7 @@ var Legenda = (function () {
       var dito = el.querySelector('.ndito'), resto = el.querySelector('.nresto'), n = 0, passo = Math.max(18, (dur * 1000 * 0.92) / txt.length);
       tim = setInterval(function () { n++; dito.textContent = txt.slice(0, n); resto.textContent = txt.slice(n); if (n >= txt.length) clearInterval(tim); }, passo);
     },
-    esconder: function () { clearInterval(tim); if (el) el.className = 'narrador'; }
+    esconder: function () { clearInterval(tim); document.body.classList.remove('narrando'); if (el) el.className = 'narrador'; }
   };
 })();
 /* narrador: falas gravadas (Gemini TTS, voz Charon) servidas pela função narra.
@@ -429,6 +430,10 @@ function avisoBriga(n) {
 function clarao() { var d = document.createElement('div'); d.className = 'clarao'; app.appendChild(d); setTimeout(function () { d.remove(); }, 800); }
 function mostrar() { app.querySelectorAll('.revela').forEach(function (e) { e.classList.add('mostra'); }); }
 function texto(id, t) { var e = document.getElementById(id); if (e) e.textContent = t; }
+/* botão de legenda no jogo: liga e desliga o texto do narrador (a voz continua) */
+function botaoLegenda() {
+  return '<button type="button" class="som legbtn" data-act="legenda" aria-pressed="' + !S.semLegenda + '" aria-label="Legenda do narrador"><svg width="26" height="22" viewBox="0 0 26 22" aria-hidden="true"><rect x="2" y="3" width="22" height="16" rx="3" fill="none" stroke="currentColor" stroke-width="2.2"/><text x="13" y="15.5" text-anchor="middle" font-size="9" font-weight="900" font-family="system-ui,sans-serif" fill="currentColor">CC</text>' + (S.semLegenda ? '<path d="M3 20L23 2" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>' : '') + '</svg></button>';
+}
 function botaoSom() {
   var corpo = '<path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor"/>' + (Som.ligado
     ? '<path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>'
@@ -544,6 +549,7 @@ var ACOES = {
 ['touchend', 'click', 'keydown'].forEach(function (ev) { document.addEventListener(ev, function () { if (!Som.ctx || Som.ctx.state !== 'running' || !Som._destravado) { Som.init(); Som.destravar(); } }, true); });
 app.addEventListener('click', function (e) {
   var b = e.target.closest('[data-act]'); if (!b || b.disabled) return;
+  if (b.dataset.act === 'legenda') { S.semLegenda = !S.semLegenda; gravarLS('semLegenda', S.semLegenda ? '1' : ''); if (S.semLegenda) Legenda.esconder(); b.outerHTML = botaoLegenda(); return; }
   if (b.dataset.act === 'som') { Som.ligado = !Som.ligado; Som.init(); if (!Som.ligado) Voz.calar(); trilhaDaTela(); b.outerHTML = botaoSom(); var vv = app.querySelector('video'); if (vv) vv.muted = !Som.ligado || !vv.hasAttribute('data-som'); return; }
   Som.init(); Voz.ligar();
   if (b.dataset.act === 'regras') { abrirRegras(); return; }
@@ -1122,6 +1128,7 @@ function render(mudou) {
   var r = TELAS[S.tela]();
   document.body.className = r[0];
   app.innerHTML = r[1] + botaoSom() + '<button type="button" class="som ajuda" data-act="regras" aria-label="Como jogar">?</button>' +
+    (S.tela !== 'menu' && S.tela !== 'conectando' ? botaoLegenda() : '') +
     (S.tela !== 'menu' && S.tela !== 'conectando' ? '<button type="button" class="som sairbtn" data-act="pedirSair" aria-label="Sair para o menu"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4H5v16h5M14 8l4 4-4 4M18 12H9" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>' : '');
   if (CD.posRender) CD.posRender(mudou);
   if (S.animar) { S.animar = false; var c = app.querySelector('.carta'); if (c) { c.classList.remove('virada'); void c.offsetWidth; c.classList.add('virada'); } }

@@ -223,6 +223,8 @@ input.codigo{text-transform:uppercase;letter-spacing:4px}
 @keyframes ponto{0%,60%,100%{opacity:.2}30%{opacity:1}}
 @media (prefers-reduced-motion:reduce){.digita i{animation:none}}
 .som.sairbtn{right:118px}
+.som.legbtn{right:172px}.som.legbtn[aria-pressed=false]{opacity:.7}
+body.narrando .chattoast{top:calc(env(safe-area-inset-top,0px) + 140px)}
 #sairDlg{position:fixed;inset:0;z-index:10;background:rgba(11,10,23,.75);display:grid;place-items:center;padding:20px}
 .saircaixa{width:min(400px,100%);background:#fbeed6;color:#15131f;border:3px solid #0b0a17;border-radius:22px;box-shadow:0 6px 0 #0b0a17;padding:20px;display:flex;flex-direction:column;gap:10px}
 .saircaixa h2{margin:0;font-size:26px;color:#15131f}.saircaixa p{margin:0 0 6px;color:#3b3552;font-weight:700}

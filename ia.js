@@ -385,13 +385,14 @@ function compor(api, i, tipo, extra) {
 /* ---------------- ritmo da conversa ----------------
    Um agente fala por vez. Antes de cada fala há tempo para ler a última mensagem, e o agente aparece
    "digitando" pelo tempo que uma pessoa levaria. Com a mesa de conversa, o agente pede a palavra e espera a vez. */
-var Ritmo = { fila: [], ocupado: false, ultimaMsg: 0, ultimaLen: 0, recentes: [], cota: {}, t: null };
+var Ritmo = { fila: [], ocup: {}, bots: {}, ult: {}, recentes: [], cota: {}, t: null };
 function leitura(len) { return Math.min(7500, Math.max(2500, 1400 + len * 55)); }
 function digitacao(len) { return Math.min(6000, Math.max(1800, len * 50)); }
 function calmo() { return window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches; }
 function ms(x) { return calmo() ? Math.min(x, 300) : x; }
-Ritmo.ouvir = function (m) { Ritmo.ultimaMsg = Date.now(); Ritmo.ultimaLen = m.sis ? Math.min(60, m.texto.length) : m.texto.length; };
-Ritmo.limpar = function () { Ritmo.fila = []; Ritmo.ocupado = false; Ritmo.recentes = []; Ritmo.cota = {}; clearTimeout(Ritmo.t); };
+/* cada chat tem seu próprio ritmo: conversar no chat secreto não cala o agente na cidade */
+Ritmo.ouvir = function (m) { Ritmo.ult[m.canal || 'cidade'] = { t: Date.now(), len: m.sis ? Math.min(60, m.texto.length) : m.texto.length }; };
+Ritmo.limpar = function () { Ritmo.fila = []; Ritmo.ocup = {}; Ritmo.bots = {}; Ritmo.recentes = []; Ritmo.cota = {}; clearTimeout(Ritmo.t); };
 Ritmo.pedir = function (api, i, tipo, extra, prio) {
   var ja = Ritmo.fila.filter(function (x) { return x.i === i && x.tipo === tipo; })[0];
   if (ja) { if (extra && extra.texto) { ja.extra = { nome: extra.nome, texto: (ja.extra && ja.extra.texto ? ja.extra.texto + ' ' : '') + extra.texto, de: extra.de }; ja.t = Date.now(); } return; }
@@ -420,29 +421,30 @@ function valido(api, x) {
 }
 Ritmo.rodar = function (api) {
   clearTimeout(Ritmo.t);
-  if (Ritmo.ocupado) return;
   var G = api.G(); if (!G || !G.g) { Ritmo.fila = []; return; }
-  var x = null, k;
+  var x = null, k, prox = Infinity, agora = Date.now();
   for (k = 0; k < Ritmo.fila.length; k++) {
-    var ok = valido(api, Ritmo.fila[k]);
-    if (ok === true) { x = Ritmo.fila[k]; break; }
-    if (ok === false) { Ritmo.fila.splice(k, 1); k--; }
+    var y = Ritmo.fila[k], cy = canalDe(y.tipo);
+    if (Ritmo.ocup[cy] || Ritmo.bots[y.i]) continue;
+    var ok = valido(api, y);
+    if (ok === false) { Ritmo.fila.splice(k, 1); k--; continue; }
+    if (ok !== true) { prox = Math.min(prox, 3000); continue; }
+    var u = Ritmo.ult[cy], espera = u ? u.t + ms(leitura(u.len)) - agora : 0;
+    if (espera > 0) { prox = Math.min(prox, espera); continue; }
+    x = y; break;
   }
-  if (!x) { if (Ritmo.fila.length) Ritmo.t = setTimeout(function () { Ritmo.rodar(api); }, 3000); return; }
-  var mesa = G.tela === 'debate' && G.mesa && G.mesaOn && canalDe(x.tipo) === 'cidade' ? G.mesa : null;
-  if (mesa) {
-    if (!mesa.fala || mesa.fala.pid !== x.i) {
-      if (mesa.fila.indexOf(x.i) < 0) api.hostAcao(x.i, 'palavra', '');
-      Ritmo.t = setTimeout(function () { Ritmo.rodar(api); }, 800);
-      return;
-    }
+  if (!x) { if (prox < Infinity) Ritmo.t = setTimeout(function () { Ritmo.rodar(api); }, prox); return; }
+  var canal = canalDe(x.tipo);
+  var mesa = G.tela === 'debate' && G.mesa && G.mesaOn && canal === 'cidade' ? G.mesa : null;
+  if (mesa && (!mesa.fala || mesa.fala.pid !== x.i)) {
+    if (mesa.fila.indexOf(x.i) < 0) api.hostAcao(x.i, 'palavra', '');
+    Ritmo.t = setTimeout(function () { Ritmo.rodar(api); }, 800);
+    return;
   }
-  var espera = Ritmo.ultimaMsg + ms(leitura(Ritmo.ultimaLen)) - Date.now();
-  if (espera > 0) { Ritmo.t = setTimeout(function () { Ritmo.rodar(api); }, espera); return; }
   Ritmo.fila.splice(Ritmo.fila.indexOf(x), 1);
-  Ritmo.ocupado = true;
-  var canal = canalDe(x.tipo), inicio = Date.now();
-  api.digitando(x.i, true);
+  Ritmo.ocup[canal] = true; Ritmo.bots[x.i] = true;
+  var inicio = Date.now();
+  api.digitando(x.i, true, canal);
   compor(api, x.i, x.tipo, x.extra).then(function (r) {
     var falta = r ? ms(digitacao(r.texto.length)) - (Date.now() - inicio) : 0;
     setTimeout(function () {
@@ -453,15 +455,18 @@ Ritmo.rodar = function (api) {
         api.chatEnviar(x.i, canal, r.texto, false, r.origem);
         acusarNaMesa(api, x.i, r.alvo);
       }
-      Ritmo.ocupado = false;
+      Ritmo.ocup[canal] = false; Ritmo.bots[x.i] = false;
       /* com a palavra: espera os outros lerem e passa a vez */
       var m2 = G2 && G2.mesa;
-      if (m2 && m2.fala && m2.fala.pid === x.i) {
+      if (canal === 'cidade' && m2 && m2.fala && m2.fala.pid === x.i) {
         var len = r ? r.texto.length : 0;
         setTimeout(function () { var m3 = api.G() && api.G().mesa; if (m3 && m3.fala && m3.fala.pid === x.i) api.hostAcao(x.i, 'palavra', ''); Ritmo.rodar(api); }, ms(Math.min(5000, 1500 + len * 30)));
-      } else Ritmo.rodar(api);
+      }
+      Ritmo.rodar(api);
     }, Math.max(0, falta));
   });
+  /* outro chat pode ter alguém pronto para falar ao mesmo tempo */
+  Ritmo.rodar(api);
 };
 /* às vezes o agente formaliza a suspeita na mesa (uma vez por dia) */
 function acusarNaMesa(api, i, alvo) {
@@ -525,7 +530,7 @@ IA.tick = function (api) {
     /* recebeu a palavra (acusado ou na fila) sem nada a dizer: responde à acusação ou passa */
     if (v.tela === 'debate' && G.mesa && G.mesaOn && G.mesa.fala && G.mesa.fala.pid === i && uma(mem, 'fala' + G.mesa.fala.ate)) {
       var acusado = G.mesa.acus.some(function (x) { return x.alvo === i; });
-      if (!Ritmo.fila.some(function (x) { return x.i === i; }) && !Ritmo.ocupado) {
+      if (!Ritmo.fila.some(function (x) { return x.i === i; }) && !Ritmo.bots[i]) {
         if (acusado) Ritmo.pedir(api, i, 'acusado', null, 4);
         else agendar(2500, function () { var m3 = api.G().mesa; if (m3 && m3.fala && m3.fala.pid === i && !Ritmo.fila.some(function (x) { return x.i === i; })) api.hostAcao(i, 'palavra', ''); });
       }
