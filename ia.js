@@ -300,6 +300,7 @@ function contexto(v, api, situacao) {
     (g.jogadores.some(function (j) { return j.atacado && j.vivo; }) ? 'Foram atacados pelos assassinos e voltaram com o anjo (com certeza NÃO são assassinos, não acuse): ' + g.jogadores.filter(function (j) { return j.atacado && j.vivo; }).map(function (j) { return j.nome; }).join(', ') + '.\n' : '') +
     (v.carta && g.evento === 'carta' ? 'Carta anônima de hoje: um destes três é assassino: ' + v.carta.map(function (i) { return g.jogadores[i].nome; }).join(', ') + '.\n' : '') +
     ((v.tela === 'defesa' || v.tela === 'veredito' || v.fase === 'juri') && v.rv && v.rv.acusado != null ? 'AGORA É O JULGAMENTO DE HOJE: ' + (v.rv.acusado === v.me ? 'VOCÊ foi' : g.jogadores[v.rv.acusado].nome + ' foi') + ' o mais acusado e é quem está sendo julgado (' + (v.rv.acusado === v.me ? 'é você quem se defende' : 'não confunda com acusados de outros dias') + ').\n' : '') +
+    (g.vencedor ? 'RESULTADO FINAL: ' + (g.vencedor === 'viloes' ? 'os ASSASSINOS venceram' : g.vencedor === 'bobo' ? 'o BOBO venceu sozinho' : 'a CIDADE venceu') + '. Você ' + ((g.vencedor === 'viloes') === (g.jogadores[v.me].papel === 'vilao') && g.vencedor !== 'bobo' || (g.vencedor === 'bobo' && g.jogadores[v.me].papel === 'bobo') ? 'GANHOU' : 'PERDEU') + '. Não diga o contrário.\n' : '') +
     'Conversa recente:\n' + (linhas.length ? linhas.join('\n') : '(ninguém falou ainda)') + '\n\nSituação: ' + situacao + '\nEscreva sua próxima mensagem.';
 }
 function falaPronta(v, mem, tipo, extra) {
