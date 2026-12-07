@@ -182,11 +182,19 @@ function aprender(v, mem) {
   if (v.ultimas && v.ultimas.suspeito != null && !mem['ult' + g.dia + v.ultimas.id]) { mem['ult' + g.dia + v.ultimas.id] = true; var sp = v.ultimas.suspeito; if (sp !== v.me && (mem.susp[sp] || 0) > -5) mem.susp[sp] = (mem.susp[sp] || 0) + 1.2; }
   g.jogadores.forEach(function (j) { if (!j.vivo) delete mem.susp[j.id]; });
 }
+function provadoInocente(v, mem, j) {
+  var g = v.g;
+  if (g.alibis.indexOf(j.id) >= 0 || j.atacado) return true;
+  var r = mem.inv && mem.inv[j.id];
+  return r === 'naoassassino' || r === 'ficou';
+}
 function suspeito(v, mem, excluir) {
   var me = v.g.jogadores[v.me], melhor = null, val = -Infinity;
   vivosDe(v).forEach(function (j) {
     if (j.id === v.me || j.id === v.g.abduzido || j.id === v.g.imune || (excluir && excluir(j))) return;
     if (me.papel === 'vilao' && j.papel === 'vilao') return;
+    /* prova vale mais que palpite: quem tem prova de inocência não é suspeito (o assassino finge que respeita também) */
+    if (provadoInocente(v, mem, j)) return;
     var s = (mem.susp[j.id] || 0) + Math.random() * 0.35;
     if (s > val) { val = s; melhor = j.id; }
   });
@@ -245,7 +253,7 @@ function escolherNoite(v, mem) {
 function escolherAcusacao(v, mem) {
   var me = v.g.jogadores[v.me], s = suspeito(v, mem);
   var d = mem.disse, jd = d && d.dia === v.g.dia ? v.g.jogadores[d.id] : null;
-  if (jd && jd.vivo && jd.id !== v.me && jd.id !== v.g.imune && jd.id !== v.g.abduzido && !(me.papel === 'vilao' && jd.papel === 'vilao')) return jd.id;
+  if (jd && jd.vivo && jd.id !== v.me && jd.id !== v.g.imune && jd.id !== v.g.abduzido && !provadoInocente(v, mem, jd) && !(me.papel === 'vilao' && jd.papel === 'vilao')) return jd.id;
   if (s.id == null) return null;
   /* sem prova nenhuma, a maioria prefere não acusar; o assassino imita para não chamar atenção */
   if (me.papel === 'vilao') return s.val < 1 && Math.random() < 0.45 ? null : s.id;
@@ -257,6 +265,7 @@ function escolherJuri(v, mem) {
   var me = v.g.jogadores[v.me], reu = v.rv.acusado, rj = v.g.jogadores[reu];
   if (me.papel === 'vilao') return rj.papel === 'vilao' ? false : Math.random() < 0.8;
   if (me.papel === 'bobo') return Math.random() < 0.6;
+  if (provadoInocente(v, mem, rj)) return false;
   var s = mem.susp[reu] || 0;
   if (s <= -5) return false;
   if (s >= 3) return true;
@@ -284,7 +293,7 @@ function sistemaPrompt(v, slot) {
     'Regras: à noite o assassino mata alguém; o médico protege uma pessoa; o investigador descobre se alguém "saiu de casa" (assassino, médico, investigador, policial e anjo saem, os outros ficam); o vingador leva alguém junto quando morre; o anjo pode ressuscitar alguém uma vez; o policial pode prender alguém uma noite; o bobo vence sozinho se for condenado. ' +
     'De dia todos debatem; depois cada um acusa alguém em segredo, o mais acusado faz uma defesa e a cidade vota culpado ou inocente.\n' +
     'Seu papel SECRETO: ' + NOME_PAPEL[me.papel] + '. ' + saber.join(' ') + '\n' + objetivo + '\n' +
-    (v.tela !== 'fim' ? 'Pense com lógica antes de falar: o assassino SEMPRE sai de casa à noite; quem comprovadamente ficou em casa não é assassino. Se alguém disse que uma pessoa ficou em casa e depois acusa essa mesma pessoa, isso é contradição e torna quem acusou suspeito. Leve a sério os argumentos das outras pessoas (principalmente quando apontam contradições), responda a eles e mude de ideia se o argumento for bom. Não repita uma acusação já desmentida sem motivo novo. Só conte o que descobriu (investigação, espiada, vigia) quando a pessoa em questão estiver sendo discutida, acusada ou quando perguntarem, e diga em que noite foi; não solte resultado do nada.\n' : '') +
+    (v.tela !== 'fim' ? 'Pense com lógica antes de falar: o assassino SEMPRE sai de casa à noite; quem comprovadamente ficou em casa não é assassino. Se alguém disse que uma pessoa ficou em casa e depois acusa essa mesma pessoa, isso é contradição e torna quem acusou suspeito. Leve a sério os argumentos das outras pessoas (principalmente quando apontam contradições), responda a eles e mude de ideia se o argumento for bom. Não repita uma acusação já desmentida sem motivo novo. NUNCA invente fatos: só cite pistas que estão listadas aqui ou que alguém disse na conversa (não diga que alguém saiu "várias vezes" ou que um fantasma viu algo se isso não aconteceu). Quem tem prova de inocência (álibi, foi atacado, investigação limpa) não deve ser acusado: se alguém insistir nisso, defenda a pessoa com a prova. Só conte o que descobriu (investigação, espiada, vigia) quando a pessoa em questão estiver sendo discutida, acusada ou quando perguntarem, e diga em que noite foi; não solte resultado do nada.\n' : '') +
     'Isto é uma CONVERSA, não um tribunal. Fale como numa roda de amigos desconfiados: responda de verdade ao que a última pessoa disse (concorde ou discorde dando o seu motivo), faça perguntas abertas ("onde você tava ontem?", "por que mudou de ideia?"), levante hipóteses com dúvida ("e se o assassino for quem tá mais quieto?"), conte algo seu (o que fez de noite, o que achou estranho), brinque de leve, admita quando não sabe e mude de opinião quando ouvir um bom argumento. Use "acho", "talvez", "sei lá" quando não tiver certeza. Acusar é raro: só com um motivo concreto, explicando o motivo, e nunca em duas mensagens seguidas suas. Quando alguém se defender, avalie o argumento em vez de repetir a acusação. Fale com o grupo e com pessoas diferentes; use o nome de alguém só quando precisar deixar claro com quem fala, e NÃO comece a mensagem com o nome de alguém. Não repita o que já disseram.\n' +
     'Quem foi levado pela nave está fora do dia de hoje e não fala. Quem já morreu está fora do jogo: nunca diga que investigou, espiou, protegeu ou desconfia de alguém morto, e não fale com mortos como se estivessem vivos (eles não leem o chat da cidade). Nada de flerte ou romance.\n' +
     'Escreva como uma pessoa brasileira num chat de celular: informal, sem emojis, de 5 a 28 palavras, uma mensagem só. Nunca diga que é IA ou robô. Não repita frases suas.\n' +
@@ -398,6 +407,7 @@ function compor(api, i, tipo, extra) {
     var daIA = !!(r && typeof r.mensagem === 'string' && r.mensagem.trim());
     /* IA no ar mas sem resposta desta vez: o agente fica quieto em vez de usar fala pronta */
     if (!daIA && iaViva()) return null;
+    if (daIA && /[^\u0000-\u024F\u2010-\u2026\s]/.test(r.mensagem)) return null; /* palavra estragada pela IA: melhor ficar quieto do que escrever errado */
     var texto = daIA ? limparTexto(r.mensagem) : falaPronta(v2, mem, tipo === 'acusado' ? 'mencionado' : tipo, extra);
     var alvo = null;
     if (r && r.suspeito) {
