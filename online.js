@@ -1259,6 +1259,7 @@ function montarChat() {
   chat = { root: root, btn: root.querySelector('#chatBtn'), badge: root.querySelector('.badge'), painel: root.querySelector('#chatPainel'), tabs: root.querySelector('#chatTabs'),
     msgs: root.querySelector('#chatMsgs'), coch: root.querySelector('#cochBar'), form: root.querySelector('#chatForm'), input: root.querySelector('#chatInput'), toast: root.querySelector('#chatToast') };
   chat.coch.addEventListener('click', function () { S.cochPara = null; renderChat(true); });
+  chat.msgs.addEventListener('click', cliqueMsgs);
   chat.btn.addEventListener('click', function () { CD.Som.init(); abrirChat(!S.chatAberto); });
   root.querySelector('#chatFechar').addEventListener('click', function () { abrirChat(false); });
   chat.tabs.addEventListener('click', function (e) { var t = e.target.closest('[data-canal]'); if (t) { S.chatCanal = t.dataset.canal; renderChat(true); } });
@@ -1305,15 +1306,20 @@ function renderChat(forcar) {
   S.novasCanal = S.novasCanal || {}; if (S.chatAberto) S.novasCanal[S.chatCanal] = 0;
   chat.tabs.innerHTML = canais.map(function (c) { var n = c === S.chatCanal ? 0 : (S.novasCanal[c] || 0); return '<button type="button" role="tab" data-canal="' + c + '" aria-selected="' + (c === S.chatCanal) + '">' + CANAIS[c] + (n ? ' <span class="tabnovas" aria-label="' + n + ' novas">' + (n > 9 ? '9+' : n) + '</span>' : '') + '</button>'; }).join('');
   var lista = (S.chat || []).filter(function (m) { return m.canal === S.chatCanal; }).slice(-120);
-  chat.msgs.innerHTML = lista.length ? lista.map(function (m) {
+  chat.msgs.innerHTML = lista.length ? lista.map(function (m, i) {
     if (m.sis) return '<p class="msg sis">' + esc(m.texto) + '</p>';
     var minha = m.de === S.me;
-    if (m.priv) return '<div class="msg coch' + (minha ? ' minha' : '') + '"><b>' + (minha ? 'Cochicho para ' + esc(m.paraNome) : 'Cochicho de ' + esc(m.nome)) + '</b><span>' + esc(m.texto) + '</span></div>';
-    return '<div class="msg' + (minha ? ' minha' : '') + '">' + (minha ? '' : '<b>' + esc(m.nome) + (m.bot ? (m.origem === 'ia' ? ' <i class="ia" title="Resposta criada pelo Gemini">agente · IA</i>' : ' <i class="robo" title="Fala pronta, sem IA">agente · robô</i>') : '') + '</b>') + '<span>' + esc(m.texto) + '</span></div>';
+    if (!minha && bloqueado(m.nome)) return '<p class="msg sis">Mensagem de ' + esc(m.nome) + ' oculta (bloqueado). <button type="button" class="msglink" data-desbloq="' + esc(m.nome) + '">Desbloquear</button></p>';
+    var menu = minha ? '' : '<button type="button" class="msgmais" data-msg="' + i + '" aria-label="Denunciar ou bloquear ' + esc(m.nome) + '">⋯</button>' +
+      (S.msgMenu === m ? '<span class="msgacoes"><button type="button" data-denunciar="' + i + '">Denunciar</button><button type="button" data-bloq="' + esc(m.nome) + '">Bloquear ' + esc(m.nome) + '</button></span>' : '');
+    if (menu) m._i = i;
+    if (m.priv) return '<div class="msg coch' + (minha ? ' minha' : '') + '"><b>' + (minha ? 'Cochicho para ' + esc(m.paraNome) : 'Cochicho de ' + esc(m.nome)) + '</b><span>' + esc(m.texto) + '</span>' + menu + '</div>';
+    return '<div class="msg' + (minha ? ' minha' : '') + '">' + (minha ? '' : '<b>' + esc(m.nome) + (m.bot ? (m.origem === 'ia' ? ' <i class="ia" title="Resposta criada pelo Gemini">agente · IA</i>' : ' <i class="robo" title="Fala pronta, sem IA">agente · robô</i>') : '') + '</b>') + '<span>' + esc(m.texto) + '</span>' + menu + '</div>';
   }).join('') : '<p class="msg sis">Nenhuma mensagem ainda.</p>';
   var dig = (S.digitando || []).filter(function (i) { return i !== S.me && S.chatCanal === 'cidade'; });
   if (dig.length) chat.msgs.innerHTML += '<p class="msg sis digita">' + dig.map(function (i) { return esc(nomeDe(i)); }).join(' e ') + (dig.length > 1 ? ' estão' : ' está') + ' digitando<i>.</i><i>.</i><i>.</i></p>';
-  chat.msgs.scrollTop = chat.msgs.scrollHeight;
+  if (!S.msgMenu) chat.msgs.scrollTop = chat.msgs.scrollHeight;
+  chat.lista = lista;
   var pode = S.chatPode && S.chatPode[S.chatCanal];
   chat.input.disabled = !pode; chat.form.querySelector('button').disabled = !pode;
   var coch = S.cochPara != null && S.chatCanal === 'cidade' && pode && S.g && S.g.jogadores[S.cochPara] && S.g.jogadores[S.cochPara].vivo;
@@ -1323,6 +1329,22 @@ function renderChat(forcar) {
   chat.input.placeholder = coch ? 'Cochicho para ' + S.g.jogadores[S.cochPara].nome + '...' : pode ? (S.chatCanal === 'assassinos' ? 'Só seu parceiro lê isto...' : 'Escreva...') : motivo(S.chatCanal);
 }
 var toastT = null;
+/* bloquear e denunciar (exigência das lojas para chats): o bloqueio vale só neste aparelho */
+function bloqueados() { try { return JSON.parse(u.lerLS('bloq', '[]')) || []; } catch (e) { return []; } }
+function bloqueado(nome) { return !!nome && bloqueados().indexOf(nome) >= 0; }
+function cliqueMsgs(e) {
+  var t = e.target.closest('button'); if (!t) return;
+  var l = chat.lista || [];
+  if (t.dataset.msg != null) { var m = l[+t.dataset.msg]; S.msgMenu = S.msgMenu === m ? null : m; renderChat(true); return; }
+  if (t.dataset.bloq != null) { var b = bloqueados(); if (b.indexOf(t.dataset.bloq) < 0) b.push(t.dataset.bloq); u.gravarLS('bloq', JSON.stringify(b)); S.msgMenu = null; renderChat(true); return; }
+  if (t.dataset.desbloq != null) { u.gravarLS('bloq', JSON.stringify(bloqueados().filter(function (n) { return n !== t.dataset.desbloq; }))); renderChat(true); return; }
+  if (t.dataset.denunciar != null) {
+    var d = l[+t.dataset.denunciar]; if (!d) return;
+    post({ acao: 'denuncia', sala: S.codigo || '', autor: d.nome, texto: d.texto, motivo: 'chat', quem: S.nomeOnline || '', ia: !!d.bot }, 10000).then(function () {}, function () {});
+    S.msgMenu = null; renderChat(true);
+    mostrarAviso('<b>Denúncia enviada.</b> Obrigado. Vamos revisar a mensagem. Se quiser, bloqueie quem enviou.');
+  }
+}
 function receberMsg(m) {
   if (!m) return;
   S.chat = (S.chat || []).concat([m]).slice(-200);
@@ -1330,7 +1352,7 @@ function receberMsg(m) {
   if (m.de !== S.me && !m.sis && !(S.chatAberto && S.chatCanal === m.canal)) {
     S.naoLidas = (S.naoLidas || 0) + 1;
     S.novasCanal = S.novasCanal || {}; S.novasCanal[m.canal] = (S.novasCanal[m.canal] || 0) + 1;
-    if (!S.chatAberto || S.chatCanal !== m.canal) {
+    if ((!S.chatAberto || S.chatCanal !== m.canal) && !bloqueado(m.nome)) {
       chat.toast.innerHTML = '<span class="toastcanal tc-' + (m.priv ? 'coch' : m.canal) + '">' + (m.priv ? 'Cochicho' : 'Chat ' + CANAIS[m.canal]) + '</span><b>' + esc(m.nome) + (m.bot ? (m.origem === 'ia' ? ' · IA' : ' · robô') : '') + '</b> ' + esc(m.texto);
       chat.toast.classList.add('on'); clearTimeout(toastT);
       toastT = setTimeout(function () { chat.toast.classList.remove('on'); }, 4200);

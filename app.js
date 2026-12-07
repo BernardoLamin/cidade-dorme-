@@ -85,7 +85,8 @@ function regrasPartidaHtml(pode) {
   }
   var h = '<div class="rpmenu"><button type="button" class="rpbtn" data-act="rpAbrir" aria-expanded="' + !!S.rpAberto + '"><span>Regras da partida</span><small>' + on + ' de ' + REGRAS_PARTIDA.length + ' ligadas' + (pode ? '' : ' · quem criou a sala escolhe') + '</small><b aria-hidden="true">' + (S.rpAberto ? '▴' : '▾') + '</b></button>';
   if (S.rpAberto) h += '<div class="rplista">' + REGRAS_PARTIDA.map(function (x) { return item('tog', x[0], S[x[0]] !== false, x[1], x[2], !pode); }).join('') +
-    item('togNarra', '', narra, 'Narração neste aparelho', 'Voz do narrador (só um aparelho por sala narra)', false) + '</div>';
+    item('togNarra', '', narra, 'Narração neste aparelho', 'Voz do narrador (só um aparelho por sala narra)', false) +
+    '<button type="button" class="rpitem" data-act="testarVoz"><span class="rpcheck" aria-hidden="true">▶</span><span class="rptxt"><b>Testar a narração</b><small>Toque e aumente o volume</small></span></button></div>';
   return h + '</div>';
 }
 function online() { return S.modo !== 'local'; }
@@ -99,8 +100,25 @@ var Som = {
     if (!this.ligado) return;
     try {
       if (!this.ctx) { var C = window.AudioContext || window.webkitAudioContext; if (C) this.ctx = new C(); }
-      if (this.ctx && this.ctx.state === 'suspended') { var p = this.ctx.resume(); if (p && p.catch) p.catch(function () {}); }
+      /* iPhone pausa o áudio ('suspended' ou 'interrupted') depois de vídeos, ligações ou ao trocar de app: retoma sempre */
+      if (this.ctx && this.ctx.state !== 'running') { var p = this.ctx.resume(); if (p && p.catch) p.catch(function () {}); }
     } catch (e) {}
+  },
+  /* no primeiro toque: um som mudo destrava o áudio no iPhone, e um <audio> silencioso em loop
+     tira a narração do modo "campainha" (que a chave do silencioso cala) quando o aparelho não tem audioSession */
+  destravar: function () {
+    if (this._destravado || !this.ctx) return;
+    this._destravado = true;
+    try { var b = this.ctx.createBuffer(1, 1, 22050), s = this.ctx.createBufferSource(); s.buffer = b; s.connect(this.ctx.destination); s.start(0); } catch (e) {}
+    if (!navigator.audioSession && /iP(hone|ad|od)|Macintosh/.test(navigator.userAgent) && 'ontouchend' in document) {
+      try {
+        var sr = 8000, n = sr / 2, buf = new ArrayBuffer(44 + n * 2), v = new DataView(buf), w = function (o, t) { for (var i = 0; i < t.length; i++) v.setUint8(o + i, t.charCodeAt(i)); };
+        w(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); w(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+        v.setUint32(24, sr, true); v.setUint32(28, sr * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); w(36, 'data'); v.setUint32(40, n * 2, true);
+        var a = document.createElement('audio'); a.src = URL.createObjectURL(new Blob([buf], { type: 'audio/wav' })); a.loop = true; a.setAttribute('playsinline', ''); a.setAttribute('x-webkit-airplay', 'deny');
+        var q = a.play(); if (q && q.catch) q.catch(function () {}); this._mudo = a;
+      } catch (e) {}
+    }
   },
   tom: function (f, dur, tipo, vol, atraso, fFim) {
     if (!this.ligado || !this.ctx) return;
@@ -226,6 +244,20 @@ var Legenda = (function () {
 })();
 /* narrador: falas gravadas (Gemini TTS, voz Charon) servidas pela função narra.
    Só narra um aparelho por sala: o modo local, a TV, ou o anfitrião quando não há TV. */
+/* instalar como app (sem loja): Android usa o pedido do navegador; iPhone, o passo a passo */
+var pedidoInstalar = null;
+window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); pedidoInstalar = e; });
+function instalado() { return (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true; }
+function instalar() {
+  if (pedidoInstalar) { pedidoInstalar.prompt(); pedidoInstalar.userChoice.then(function () { pedidoInstalar = null; render(false); }, function () {}); return; }
+  var ios = /iP(hone|ad|od)/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && 'ontouchend' in document);
+  abrirRegras('Instalar o jogo', ios ? [
+    ['No iPhone ou iPad', '1. Abra este jogo no <b>Safari</b>.<br>2. Toque no botão <b>Compartilhar</b> (o quadrado com a seta para cima).<br>3. Role a lista e toque em <b>Adicionar à Tela de Início</b>.<br>4. Toque em <b>Adicionar</b>. O ícone do Cidade Dorme aparece junto dos seus apps e abre em tela cheia.']
+  ] : [
+    ['No Android', '1. Abra este jogo no <b>Chrome</b>.<br>2. Toque no menu <b>⋮</b> no canto de cima.<br>3. Toque em <b>Instalar app</b> (ou <b>Adicionar à tela inicial</b>).<br>4. Confirme. O ícone aparece junto dos seus apps e abre em tela cheia.'],
+    ['No computador', 'No Chrome ou no Edge, clique no ícone de instalar na barra de endereço.']
+  ]);
+}
 var NARRA_URL = 'https://br-gentle-cell-bcimgw5n-narra.compute.c-16.us-east-1.aws.neon.tech/?a=';
 var Voz = (function () {
   /* toca pelo mesmo AudioContext da trilha: no iPhone o elemento <audio> falha com o servidor da narração */
@@ -258,11 +290,16 @@ var Voz = (function () {
     var id = fila.shift();
     carregar(id).then(function (buf) {
       if (minha !== seq || !Som.ligado) return;
+      if (Som.ctx.state !== 'running') { var r = Som.ctx.resume(); if (r && r.then) return r.then(function () { tocar(buf); }, function () { tocar(buf); }); }
+      tocar(buf);
+    }, function () { proxima(minha); });
+    function tocar(buf) {
+      if (minha !== seq || !Som.ligado) return;
       var src = Som.ctx.createBufferSource(), g = Som.ctx.createGain();
       g.gain.value = 1; src.buffer = buf; src.playbackRate.value = 1.08; src.connect(g); g.connect(Som.ctx.destination);
       src.onended = function () { if (atual === src) { atual = null; if (!fila.length) Legenda.esconder(); } proxima(minha); };
       atual = src; src.start(); Legenda.mostrar(id, buf.duration / 1.08);
-    }, function () { proxima(minha); });
+    }
   }
   return {
     ligar: function () { Som.init(); },
@@ -273,6 +310,20 @@ var Voz = (function () {
     },
     /* baixa antes as falas que vêm a seguir, para não ter espera */
     preparar: function (ids) { if (!pode()) return; Som.init(); if (!Som.ctx) return; [].concat(ids).forEach(function (id) { carregar(id).catch(function () {}); }); },
+    /* teste no menu: toca uma fala e diz o que deu errado, se der */
+    testar: function (cb) {
+      if (!Som.ctx) { cb('Este navegador não tem áudio.'); return; }
+      this.calar(); var minha = seq;
+      carregar('acorda').then(function (buf) {
+        var ir = function () {
+          if (minha !== seq) return;
+          var src = Som.ctx.createBufferSource(); src.buffer = buf; src.playbackRate.value = 1.08; src.connect(Som.ctx.destination);
+          src.onended = function () { if (atual === src) atual = null; Legenda.esconder(); cb(Som.ctx.state === 'running' ? 'Tocou. Não ouviu? Confira o volume e a chave do silencioso.' : 'O áudio ficou pausado (' + Som.ctx.state + '). Toque de novo.'); };
+          atual = src; src.start(); Legenda.mostrar('acorda', buf.duration / 1.08);
+        };
+        if (Som.ctx.state !== 'running') Som.ctx.resume().then(ir, ir); else ir();
+      }, function (e) { cb('Não consegui baixar a fala (' + (e && e.message || 'rede') + ').'); });
+    },
     calar: function () { Legenda.esconder(); seq++; fila = []; if (atual) { try { atual.stop(); } catch (e) {} atual = null; } }
   };
 })();
@@ -489,12 +540,16 @@ var ACOES = {
   escAv: function (v) { S.meuAv = Number(v) || 1; gravarLS('avatar', String(S.meuAv)); },
   menu: function () { S.erro = ''; S.tela = 'menu'; }
 };
+/* qualquer toque na tela retoma o áudio (o iPhone só deixa retomar dentro de um toque) */
+['touchend', 'click', 'keydown'].forEach(function (ev) { document.addEventListener(ev, function () { if (!Som.ctx || Som.ctx.state !== 'running' || !Som._destravado) { Som.init(); Som.destravar(); } }, true); });
 app.addEventListener('click', function (e) {
   var b = e.target.closest('[data-act]'); if (!b || b.disabled) return;
   if (b.dataset.act === 'som') { Som.ligado = !Som.ligado; Som.init(); if (!Som.ligado) Voz.calar(); trilhaDaTela(); b.outerHTML = botaoSom(); var vv = app.querySelector('video'); if (vv) vv.muted = !Som.ligado || !vv.hasAttribute('data-som'); return; }
   Som.init(); Voz.ligar();
   if (b.dataset.act === 'regras') { abrirRegras(); return; }
   if (b.dataset.act === 'rpAbrir') { S.rpAberto = !S.rpAberto; render(false); return; }
+  if (b.dataset.act === 'instalar') { instalar(); return; }
+  if (b.dataset.act === 'testarVoz') { Som.ligado = true; Som.init(); Som.destravar(); var sm = b.querySelector('small'); sm.textContent = 'Tocando...'; Voz.testar(function (m) { sm.textContent = m; }); return; }
   if (b.dataset.act === 'togNarra') { gravarLS('narra', lerLS('narra', '1') === '1' ? '0' : '1'); if (lerLS('narra', '1') !== '1') Voz.calar(); render(false); return; }
   if (b.dataset.act === 'pedirSair') { pedirSair(); return; }
   if (CD.interceptar && CD.interceptar(b.dataset.act, b)) return;
@@ -527,7 +582,9 @@ var TELAS = {
       '<div class="linha" style="align-items:flex-end"><label class="campo" style="flex:1"><span class="rotulo">Código da sala</span><input type="text" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" data-campo="codigo" value="' + esc(S.codigo) + '" placeholder="Ex.: LUA7" class="codigo"></label>' +
       '<button type="button" class="btn sec" data-act="entrarSala" style="width:auto;min-height:56px;padding:0 22px">Entrar</button></div>' +
       '<div class="ou"><span>sem internet ou sem amigos</span></div>' +
-      btn('solo', 'Jogar sozinho contra a IA', 'sec') + btn('jogarLocal', 'Um celular só, passando de mão em mão', 'sec') + btn('entrarTV', 'Usar esta tela como TV (telão)', 'sec') + '</div>'];
+      btn('solo', 'Jogar sozinho contra a IA', 'sec') + btn('jogarLocal', 'Um celular só, passando de mão em mão', 'sec') + btn('entrarTV', 'Usar esta tela como TV (telão)', 'sec') +
+      (instalado() ? '' : btn('instalar', 'Instalar o jogo no celular', 'sec')) +
+      '<p style="text-align:center"><a href="privacidade.html" style="color:#c9c3ea;font-size:13px">Política de privacidade</a></p></div>'];
   },
   inicio: function () {
     var campos = '';
@@ -830,12 +887,12 @@ function pedirSair() {
   });
   d.querySelector('#sairNao').focus();
 }
-function abrirRegras() {
+function abrirRegras(tit, lista) {
   var velho = document.getElementById('regras'); if (velho) velho.remove();
   var d = document.createElement('div'); d.id = 'regras'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-modal', 'true'); d.setAttribute('aria-labelledby', 'regrasTit');
-  d.innerHTML = '<div class="regcaixa"><div class="regcab"><h2 id="regrasTit">Como jogar</h2><button type="button" class="chatfechar" id="regrasFechar" aria-label="Fechar">' +
+  d.innerHTML = '<div class="regcaixa"><div class="regcab"><h2 id="regrasTit">' + (tit || 'Como jogar') + '</h2><button type="button" class="chatfechar" id="regrasFechar" aria-label="Fechar">' +
     '<svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button></div>' +
-    '<div class="regcorpo">' + REGRAS.map(function (r) { return '<section><h3>' + r[0] + '</h3><p>' + r[1] + '</p></section>'; }).join('') + '</div></div>';
+    '<div class="regcorpo">' + (lista || REGRAS).map(function (r) { return '<section><h3>' + r[0] + '</h3><p>' + r[1] + '</p></section>'; }).join('') + '</div></div>';
   document.body.appendChild(d);
   var volta = document.activeElement, fechar = function () { d.remove(); document.removeEventListener('keydown', esc1); if (volta && volta.focus) volta.focus(); };
   var esc1 = function (e) { if (e.key === 'Escape') { e.preventDefault(); fechar(); } };
