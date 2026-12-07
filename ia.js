@@ -241,6 +241,8 @@ function escolherNoite(v, mem) {
 }
 function escolherAcusacao(v, mem) {
   var me = v.g.jogadores[v.me], s = suspeito(v, mem);
+  var d = mem.disse, jd = d && d.dia === v.g.dia ? v.g.jogadores[d.id] : null;
+  if (jd && jd.vivo && jd.id !== v.me && jd.id !== v.g.imune && jd.id !== v.g.abduzido && !(me.papel === 'vilao' && jd.papel === 'vilao')) return jd.id;
   if (s.id == null) return null;
   /* sem prova nenhuma, a maioria prefere não acusar; o assassino imita para não chamar atenção */
   if (me.papel === 'vilao') return s.val < 1 && Math.random() < 0.45 ? null : s.id;
@@ -296,6 +298,7 @@ function contexto(v, api, situacao) {
     (g.alibis.length ? 'Têm álibi confirmado (não são assassinos): ' + g.alibis.map(function (i) { return g.jogadores[i].nome; }).join(', ') + '.\n' : '') +
     (g.jogadores.some(function (j) { return j.atacado && j.vivo; }) ? 'Foram atacados pelos assassinos e voltaram com o anjo (com certeza NÃO são assassinos, não acuse): ' + g.jogadores.filter(function (j) { return j.atacado && j.vivo; }).map(function (j) { return j.nome; }).join(', ') + '.\n' : '') +
     (v.carta && g.evento === 'carta' ? 'Carta anônima de hoje: um destes três é assassino: ' + v.carta.map(function (i) { return g.jogadores[i].nome; }).join(', ') + '.\n' : '') +
+    ((v.tela === 'defesa' || v.tela === 'veredito' || v.fase === 'juri') && v.rv && v.rv.acusado != null ? 'AGORA É O JULGAMENTO DE HOJE: ' + (v.rv.acusado === v.me ? 'VOCÊ foi' : g.jogadores[v.rv.acusado].nome + ' foi') + ' o mais acusado e é quem está sendo julgado (' + (v.rv.acusado === v.me ? 'é você quem se defende' : 'não confunda com acusados de outros dias') + ').\n' : '') +
     'Conversa recente:\n' + (linhas.length ? linhas.join('\n') : '(ninguém falou ainda)') + '\n\nSituação: ' + situacao + '\nEscreva sua próxima mensagem.';
 }
 function falaPronta(v, mem, tipo, extra) {
@@ -361,7 +364,7 @@ function compor(api, i, tipo, extra) {
   var slot = G.slots[i]; if (!slot || !slot.bot) return Promise.resolve(null);
   var v = api.viewFor(i), mem = memoria(slot);
   aprender(v, mem);
-  var sit = SITUACAO[tipo] + (tipo === 'noite' && extra != null ? ' Sua ideia: atacar ' + v.g.jogadores[extra].nome + '.' : '') + (tipo === 'reacao' && extra ? ' A pessoa era: ' + extra + '.' : '') + (extra && extra.texto ? ' ' + extra.nome + ' disse: "' + String(extra.texto).slice(0, 200) + '"' : '');
+  var sit = SITUACAO[tipo] + (tipo === 'noite' && extra != null ? ' Sua ideia: atacar ' + v.g.jogadores[extra].nome + '.' : '') + (tipo === 'reacao' && extra ? ' A pessoa era: ' + extra + '.' : '') + (tipo === 'defesaOutro' && v.rv && v.rv.acusado != null ? ' Quem fez a defesa foi ' + v.g.jogadores[v.rv.acusado].nome + '.' : '') + (extra && extra.texto ? ' ' + extra.nome + ' disse: "' + String(extra.texto).slice(0, 200) + '"' : '');
   var barato = !iaViva() && (tipo === 'reacao' || tipo === 'defesaOutro');
   var pedido = barato ? Promise.resolve(null) : pedirIA(sistemaPrompt(v, slot), contexto(v, api, sit), { defesa: 10000, mencionado: 15000, pergunta: 15000, acusado: 12000, noite: 25000 }[tipo] || 30000, tipo === 'defesa' || tipo === 'mencionado' || tipo === 'pergunta' || tipo === 'acusado');
   return pedido.then(function (r) {
@@ -376,6 +379,8 @@ function compor(api, i, tipo, extra) {
       alvo = v2.g.jogadores.filter(function (j) { return j.nome.toLowerCase() === String(r.suspeito).toLowerCase().trim(); })[0];
       if (alvo && alvo.id !== i) mem.susp[alvo.id] = (mem.susp[alvo.id] || 0) + 1; else alvo = null;
     }
+    /* guarda de quem o agente falou hoje: na acusação secreta ele vota coerente com o que disse no chat */
+    if (alvo && v2.g.fase !== 'noite') mem.disse = { dia: v2.g.dia, id: alvo.id };
     if (!alvo) v2.g.jogadores.forEach(function (j) { if (!alvo && j.vivo && j.id !== i && texto.toLowerCase().indexOf(j.nome.toLowerCase()) >= 0 && /suspeit|assassin|mentind|culpad|explica|saiu/i.test(texto)) alvo = j; });
     mem.falas++;
     return { texto: texto, origem: daIA ? 'ia' : 'robo', alvo: alvo ? alvo.id : null };
@@ -407,6 +412,8 @@ function valido(api, x) {
   var v = api.viewFor(x.i), canal = canalDe(x.tipo);
   if (!api.podeEscrever(x.i)[canal]) return false;
   if (x.tipo === 'noite') return G.fase === 'noite';
+  /* na defesa ninguém interrompe: só o acusado fala na cidade (e um comentário no fim) */
+  if (G.tela === 'defesa' && canal === 'cidade' && G.rv && x.i !== G.rv.acusado && x.tipo !== 'defesaOutro') return false;
   if (x.tipo !== 'reacao' && x.tipo !== 'secreto' && x.tipo !== 'mortos' && x.tipo !== 'invest' && x.tipo !== 'fimInv' && v.chave !== x.chave) return false;
   if ((x.tipo === 'invest' || x.tipo === 'secreto' || x.tipo === 'mortos') && G.tela === 'fim') return false;
   if (Date.now() - x.t > (x.prio >= 3 ? 45000 : 30000)) return false;
@@ -537,7 +544,7 @@ IA.tick = function (api) {
     }
     if (v.tela === 'defesa' && uma(mem, k)) {
       if (v.rv.acusado === i) agendar(1200, function () { Ritmo.pedir(api, i, 'defesa', null, 5); });
-      else if (Math.random() < 0.25) agendar(entre(9000, 14000), function () { if (api.G().tela === 'defesa') Ritmo.pedir(api, i, 'defesaOutro', null, 1); });
+      else if (Math.random() < 0.3) agendar(entre(42000, 52000), function () { var G3 = api.G(), kd = 'dOut' + G3.g.dia; if (G3.tela === 'defesa' && (Ritmo.cota[kd] || 0) < 2) { Ritmo.cota[kd] = (Ritmo.cota[kd] || 0) + 1; Ritmo.pedir(api, i, 'defesaOutro', null, 2); } });
     }
     if (v.tela === 'revelacao' && v.virada && uma(mem, k + 'v') && Math.random() < 0.2) {
       var rev = v.g.jogadores[v.rev.id];
