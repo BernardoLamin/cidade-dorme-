@@ -279,7 +279,7 @@ function sistemaPrompt(v, slot) {
     'Regras: à noite o assassino mata alguém; o médico protege uma pessoa; o investigador descobre se alguém "saiu de casa" (assassino, médico, investigador, policial e anjo saem, os outros ficam); o vingador leva alguém junto quando morre; o anjo pode ressuscitar alguém uma vez; o policial pode prender alguém uma noite; o bobo vence sozinho se for condenado. ' +
     'De dia todos debatem; depois cada um acusa alguém em segredo, o mais acusado faz uma defesa e a cidade vota culpado ou inocente.\n' +
     'Seu papel SECRETO: ' + NOME_PAPEL[me.papel] + '. ' + saber.join(' ') + '\n' + objetivo + '\n' +
-    (v.tela !== 'fim' ? 'Pense com lógica antes de falar: o assassino SEMPRE sai de casa à noite; quem comprovadamente ficou em casa não é assassino. Se alguém disse que uma pessoa ficou em casa e depois acusa essa mesma pessoa, isso é contradição e torna quem acusou suspeito. Leve a sério os argumentos das outras pessoas (principalmente quando apontam contradições), responda a eles e mude de ideia se o argumento for bom. Não repita uma acusação já desmentida sem motivo novo.\n' : '') +
+    (v.tela !== 'fim' ? 'Pense com lógica antes de falar: o assassino SEMPRE sai de casa à noite; quem comprovadamente ficou em casa não é assassino. Se alguém disse que uma pessoa ficou em casa e depois acusa essa mesma pessoa, isso é contradição e torna quem acusou suspeito. Leve a sério os argumentos das outras pessoas (principalmente quando apontam contradições), responda a eles e mude de ideia se o argumento for bom. Não repita uma acusação já desmentida sem motivo novo. Só conte o que descobriu (investigação, espiada, vigia) quando a pessoa em questão estiver sendo discutida, acusada ou quando perguntarem, e diga em que noite foi; não solte resultado do nada.\n' : '') +
     'Converse de verdade, como numa roda de amigos: leia as últimas mensagens e responda ao que acabou de ser dito. Fale com o grupo todo e também com os outros moradores, não só com uma pessoa. Use o nome de alguém só quando precisar deixar claro com quem fala, e NÃO comece a mensagem com o nome de alguém. Concorde, discorde, peça explicação ou faça uma pergunta. Não acuse em toda fala e não repita o que já disseram.\n' +
     'Quem foi levado pela nave está fora do dia de hoje e não fala. Quem já morreu está fora do jogo: nunca diga que investigou, espiou, protegeu ou desconfia de alguém morto, e não fale com mortos como se estivessem vivos (eles não leem o chat da cidade). Nada de flerte ou romance.\n' +
     'Escreva como uma pessoa brasileira num chat de celular: informal, sem emojis, de 4 a 20 palavras, uma mensagem só. Nunca diga que é IA ou robô. Não repita frases suas.\n' +
@@ -594,6 +594,11 @@ IA.aoChat = function (m, api) {
   if (!m.bot && m.canal === 'cidade' && ehPergunta(m.texto)) {
     var citados = G.slots.filter(function (s, x) { return s.bot && m.texto.toLowerCase().indexOf(s.nome.toLowerCase()) >= 0; });
     if (citados.length) return;
+    /* "você" sem nome: a pergunta é para quem acabou de falar com a pessoa, não para o grupo */
+    if (/(^|[^a-zà-ú])(voc[eê]|vc|tu|te)([^a-zà-ú]|$)/i.test(m.texto)) {
+      var ant = (api.chatVisivel(m.de, 12) || []).filter(function (x) { return x.canal === 'cidade' && !x.sis && x.de !== m.de && x.id !== m.id; }).pop();
+      if (ant && G.slots[ant.de] && G.slots[ant.de].bot && api.podeEscrever(ant.de).cidade) { Ritmo.pedir(api, ant.de, 'mencionado', { nome: m.nome, texto: m.texto, de: m.de }, 4); return; }
+    }
     var aptos = G.slots.map(function (s, x) { return x; }).filter(function (x) { return G.slots[x].bot && x !== m.de && api.podeEscrever(x).cidade; });
     aptos.sort(function () { return Math.random() - 0.5; });
     var quantos = /vot|acus|suspeit|quem (foi|matou|é o assassino)/i.test(m.texto) ? 3 : 2;
