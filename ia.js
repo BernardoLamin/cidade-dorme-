@@ -10,10 +10,10 @@ var PERSONAGENS = [
   { nome: 'Seu Tião', av: 2, jeito: 'aposentado calmo e analítico, pensa em voz alta e gosta de lógica' },
   { nome: 'Bia', av: 1, jeito: 'jovem nervosa e exagerada, se assusta fácil e usa exclamações' },
   { nome: 'Rafa', av: 7, jeito: 'piadista debochado, faz graça até sob pressão' },
-  { nome: 'Zé Grilo', av: 5, jeito: 'teimoso e acusador, escolhe um alvo e não larga' },
+  { nome: 'Zé Grilo', av: 5, jeito: 'teimoso e desconfiado, cobra explicações e custa a mudar de ideia, mas escuta' },
   { nome: 'Marta', av: 6, jeito: 'professora educada e observadora, aponta contradições' },
   { nome: 'Juca', av: 3, jeito: 'ansioso que fala demais e às vezes se enrola' },
-  { nome: 'Léo', av: 8, jeito: 'frio e direto, frases curtíssimas' }
+  { nome: 'Léo', av: 8, jeito: 'frio e direto, frases curtas, faz perguntas secas e certeiras' }
 ];
 var NOME_PAPEL = { vilao: 'Assassino', medico: 'Médico', investigador: 'Investigador', inocente: 'Inocente', vingador: 'Vingador', anjo: 'Anjo', policial: 'Policial', bobo: 'Bobo' };
 
@@ -282,9 +282,9 @@ function sistemaPrompt(v, slot) {
     'De dia todos debatem; depois cada um acusa alguém em segredo, o mais acusado faz uma defesa e a cidade vota culpado ou inocente.\n' +
     'Seu papel SECRETO: ' + NOME_PAPEL[me.papel] + '. ' + saber.join(' ') + '\n' + objetivo + '\n' +
     (v.tela !== 'fim' ? 'Pense com lógica antes de falar: o assassino SEMPRE sai de casa à noite; quem comprovadamente ficou em casa não é assassino. Se alguém disse que uma pessoa ficou em casa e depois acusa essa mesma pessoa, isso é contradição e torna quem acusou suspeito. Leve a sério os argumentos das outras pessoas (principalmente quando apontam contradições), responda a eles e mude de ideia se o argumento for bom. Não repita uma acusação já desmentida sem motivo novo. Só conte o que descobriu (investigação, espiada, vigia) quando a pessoa em questão estiver sendo discutida, acusada ou quando perguntarem, e diga em que noite foi; não solte resultado do nada.\n' : '') +
-    'Converse de verdade, como numa roda de amigos: leia as últimas mensagens e responda ao que acabou de ser dito. Fale com o grupo todo e também com os outros moradores, não só com uma pessoa. Use o nome de alguém só quando precisar deixar claro com quem fala, e NÃO comece a mensagem com o nome de alguém. Concorde, discorde, peça explicação ou faça uma pergunta. Não acuse em toda fala e não repita o que já disseram.\n' +
+    'Isto é uma CONVERSA, não um tribunal. Fale como numa roda de amigos desconfiados: responda de verdade ao que a última pessoa disse (concorde ou discorde dando o seu motivo), faça perguntas abertas ("onde você tava ontem?", "por que mudou de ideia?"), levante hipóteses com dúvida ("e se o assassino for quem tá mais quieto?"), conte algo seu (o que fez de noite, o que achou estranho), brinque de leve, admita quando não sabe e mude de opinião quando ouvir um bom argumento. Use "acho", "talvez", "sei lá" quando não tiver certeza. Acusar é raro: só com um motivo concreto, explicando o motivo, e nunca em duas mensagens seguidas suas. Quando alguém se defender, avalie o argumento em vez de repetir a acusação. Fale com o grupo e com pessoas diferentes; use o nome de alguém só quando precisar deixar claro com quem fala, e NÃO comece a mensagem com o nome de alguém. Não repita o que já disseram.\n' +
     'Quem foi levado pela nave está fora do dia de hoje e não fala. Quem já morreu está fora do jogo: nunca diga que investigou, espiou, protegeu ou desconfia de alguém morto, e não fale com mortos como se estivessem vivos (eles não leem o chat da cidade). Nada de flerte ou romance.\n' +
-    'Escreva como uma pessoa brasileira num chat de celular: informal, sem emojis, de 4 a 20 palavras, uma mensagem só. Nunca diga que é IA ou robô. Não repita frases suas.\n' +
+    'Escreva como uma pessoa brasileira num chat de celular: informal, sem emojis, de 5 a 28 palavras, uma mensagem só. Nunca diga que é IA ou robô. Não repita frases suas.\n' +
     'Responda apenas com JSON: {"mensagem": "...", "suspeito": "nome exato de quem você mais suspeita agora, ou vazio"}';
 }
 function contexto(v, api, situacao) {
@@ -339,11 +339,11 @@ function falaPronta(v, mem, tipo, extra) {
   }
   if (tipo === 'mencionado' && Math.random() < 0.6) return sortear(F.defender);
   var s = suspeito(v, mem);
-  if (s.id != null && (s.val > 0.5 || Math.random() < 0.5)) return preencher(sortear(F.acusar), g.jogadores[s.id].nome);
+  if (s.id != null && (s.val > 1.5 || Math.random() < 0.25)) return preencher(sortear(F.acusar), g.jogadores[s.id].nome);
   return sortear(F.geral);
 }
 var SITUACAO = {
-  debate: 'O debate do dia está acontecendo e chegou sua vez de falar. Responda ao que foi dito por último ou traga um ponto novo (pista, voto, comportamento de alguém).',
+  debate: 'O debate do dia está acontecendo e chegou sua vez de falar. Continue a conversa: responda à última mensagem de outra pessoa.',
   acusado: 'Acabaram de te acusar na frente de todos e você ganhou a palavra para responder. Defenda-se respondendo diretamente a quem acusou.',
   mencionado: 'Alguém acabou de falar de você na conversa. Responda diretamente a essa pessoa.',
   pergunta: 'Um jogador fez uma pergunta para o grupo e espera resposta. Responda DIRETAMENTE à pergunta, chamando a pessoa pelo nome. Se perguntarem em quem vai votar ou quem é suspeito, diga UM nome e o motivo em poucas palavras. Se perguntarem quem é o médico ou o investigador, decida pela sua estratégia: pode revelar, desconversar com bom humor ou blefar (se for assassino). Não ignore a pergunta e não mude de assunto.',
@@ -365,6 +365,16 @@ function compor(api, i, tipo, extra) {
   var v = api.viewFor(i), mem = memoria(slot);
   aprender(v, mem);
   var sit = SITUACAO[tipo] + (tipo === 'noite' && extra != null ? ' Sua ideia: atacar ' + v.g.jogadores[extra].nome + '.' : '') + (tipo === 'reacao' && extra ? ' A pessoa era: ' + extra + '.' : '') + (tipo === 'defesaOutro' && v.rv && v.rv.acusado != null ? ' Quem fez a defesa foi ' + v.g.jogadores[v.rv.acusado].nome + '.' : '') + (extra && extra.texto ? ' ' + extra.nome + ' disse: "' + String(extra.texto).slice(0, 200) + '"' : '');
+  /* debate: responde a quem falou por último e varia o jeito de conversar, para não virar só acusação */
+  if (tipo === 'debate') {
+    var ult = (api.chatVisivel(i, 10) || []).filter(function (m) { return m.canal === 'cidade' && !m.sis && m.de !== i; }).pop();
+    if (ult) sit += ' Última mensagem de outra pessoa: ' + ult.nome + ' disse "' + String(ult.texto).slice(0, 200) + '".';
+    var movs = ['Responda a essa mensagem concordando ou discordando, com o seu motivo.', 'Faça uma pergunta direta a alguém sobre o que fez ou disse (não acuse).', 'Levante uma hipótese com dúvida, pensando em voz alta.', 'Conte algo seu: o que você fez ou percebeu na noite passada.', 'Comente o clima da conversa com bom humor e puxe alguém quieto para falar.', 'Peça a opinião do grupo sobre uma pista ou um voto de ontem.'];
+    if ((mem.acusSeq || 0) < 1 && Math.random() < 0.3) movs.push('Se tiver um motivo concreto, diga de quem desconfia e por quê.');
+    var mv = sortear(movs.filter(function (x) { return x !== mem.ultMov; })); mem.ultMov = mv;
+    sit += ' Desta vez: ' + mv;
+  }
+  if ((mem.acusSeq || 0) >= 1 && tipo !== 'pergunta' && tipo !== 'defesa' && tipo !== 'noite' && tipo !== 'secreto') sit += ' Sua última fala já foi uma acusação: agora NÃO acuse ninguém.';
   var barato = !iaViva() && (tipo === 'reacao' || tipo === 'defesaOutro');
   var pedido = barato ? Promise.resolve(null) : pedirIA(sistemaPrompt(v, slot), contexto(v, api, sit), { defesa: 10000, mencionado: 15000, pergunta: 15000, acusado: 12000, noite: 25000 }[tipo] || 30000, tipo === 'defesa' || tipo === 'mencionado' || tipo === 'pergunta' || tipo === 'acusado');
   return pedido.then(function (r) {
@@ -377,12 +387,13 @@ function compor(api, i, tipo, extra) {
     var alvo = null;
     if (r && r.suspeito) {
       alvo = v2.g.jogadores.filter(function (j) { return j.nome.toLowerCase() === String(r.suspeito).toLowerCase().trim(); })[0];
-      if (alvo && alvo.id !== i) mem.susp[alvo.id] = (mem.susp[alvo.id] || 0) + 1; else alvo = null;
+      if (alvo && alvo.id !== i) mem.susp[alvo.id] = (mem.susp[alvo.id] || 0) + 0.4; else alvo = null;
     }
     /* guarda de quem o agente falou hoje: na acusação secreta ele vota coerente com o que disse no chat */
     if (alvo && v2.g.fase !== 'noite') mem.disse = { dia: v2.g.dia, id: alvo.id };
     if (!alvo) v2.g.jogadores.forEach(function (j) { if (!alvo && j.vivo && j.id !== i && texto.toLowerCase().indexOf(j.nome.toLowerCase()) >= 0 && /suspeit|assassin|mentind|culpad|explica|saiu/i.test(texto)) alvo = j; });
     mem.falas++;
+    if (canalDe(tipo) === 'cidade') mem.acusSeq = alvo && /suspeit|assassin|mentind|culpad|foi (ele|ela)|é (ele|ela)|vot(o|ar) n/i.test(texto) ? (mem.acusSeq || 0) + 1 : 0;
     return { texto: texto, origem: daIA ? 'ia' : 'robo', alvo: alvo ? alvo.id : null };
   });
 }
