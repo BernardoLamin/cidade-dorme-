@@ -28,6 +28,7 @@ var F = {
     'Não confio em {X} nem um pouco.', 'Reparem como {X} muda de assunto toda vez.', 'Se não for {X}, eu como meu chapéu.'],
   defender: ['Eu? Tava dormindo, gente!', 'Para tudo, eu sou inocente!', 'Vocês tão perdendo tempo comigo enquanto o assassino ri.', 'Pode votar em mim, mas depois não chora quando descobrir.',
     'Acusar sem prova é fácil, né?', 'Olha quem fala... desconfia de quem me acusou.'],
+  bobo: ['Ontem tava tão escuro que nem dava pra ver o rosto de quem... quer dizer, imagino que tava escuro.', 'Eu fiquei em casa. Mais ou menos. Fiquei, sim.', 'Calma, gente, ninguém precisa sair acusando ninguém agora, né?', 'Por que todo mundo tá olhando pra mim? Eu só passei pela praça... de dia.', 'A vítima nem gritou, coitada. Pelo menos foi o que eu ouvi dizer.'],
   geral: ['Alguém viu alguma coisa ontem?', 'Quem ficou quieto até agora? Isso é suspeito.', 'Precisamos votar em alguém, não dá pra perder mais um.', 'Acho que o assassino tá falando demais.',
     'Pensem em quem morreu e quem ganhou com isso.', 'Ninguém aqui é santo, hein.'],
   reacao: ['Não acredito...', 'Era {P}! Agora complicou.', 'Isso não tá certo, gente.', 'Eu sabia que ia dar ruim.'],
@@ -182,6 +183,22 @@ function aprender(v, mem) {
   if (v.ultimas && v.ultimas.suspeito != null && !mem['ult' + g.dia + v.ultimas.id]) { mem['ult' + g.dia + v.ultimas.id] = true; var sp = v.ultimas.suspeito; if (sp !== v.me && (mem.susp[sp] || 0) > -5) mem.susp[sp] = (mem.susp[sp] || 0) + 1.2; }
   g.jogadores.forEach(function (j) { if (!j.vivo) delete mem.susp[j.id]; });
 }
+/* quem fala a verdade precisa ser ouvido: se o que a pessoa diz bate com os fatos públicos, o agente acredita */
+function crer(v, mem, m, txt, i, me) {
+  if (m.de === i || me.papel === 'vilao') return;
+  var g = v.g, motivo = null, jd = g.jogadores[m.de]; if (!jd) return;
+  var papel = (txt.match(/\bsou (?:o |a )?(anjo|m[eé]dic[oa]|investigador[a]?|policial|vingador[a]?)/) || [])[1];
+  var revividos = g.jogadores.filter(function (j) { return j.atacado && j.vivo && j.id !== m.de; });
+  if (papel === 'anjo' && (g.anjoUsou || revividos.length)) motivo = 'disse que é o anjo, e alguém de fato voltou à vida' + (revividos.length ? ' (' + revividos.map(function (j) { return j.nome; }).join(', ') + ')' : '');
+  else if (/^policial/.test(papel || '') && g.policialUsou) motivo = 'disse que é o policial, e de fato houve uma prisão';
+  else if (/^investigador/.test(papel || '') && !(mem.contra && mem.contra[m.de] != null)) motivo = 'disse que é investigador e não se contradisse';
+  else if (/^m[eé]dic/.test(papel || '') && /protegi|salvei/.test(txt)) motivo = 'disse que é o médico e contou quem protegeu';
+  if (/fiquei em casa|tenho [aá]libi|meu [aá]libi|n[aã]o sa[ií]/.test(txt) && g.alibis.indexOf(m.de) >= 0) motivo = 'disse que ficou em casa, e o álibi confirma';
+  if (jd.atacado && /me (atacaram|mataram)|fui atacad|voltei/.test(txt)) motivo = 'foi atacado pelos assassinos e voltou, então não é assassino';
+  if (!motivo) return;
+  mem.susp[m.de] = Math.min(mem.susp[m.de] || 0, 0) - 2.5;
+  (mem.confia = mem.confia || {})[m.de] = motivo;
+}
 function provadoInocente(v, mem, j) {
   var g = v.g;
   if (g.alibis.indexOf(j.id) >= 0 || j.atacado) return true;
@@ -281,13 +298,14 @@ function sistemaPrompt(v, slot) {
   Object.keys(mem.espiou || {}).forEach(function (k) { saber.push('Você espiou pela janela a casa de ' + v.g.jogadores[k].nome + ' e ' + ESPIA_R[mem.espiou[k]] + '.'); });
   Object.keys(mem.inv).forEach(function (k) { var dq = (mem.invDe || {})[k]; saber.push((dq != null && dq !== v.me ? 'Seu parceiro de investigação, ' + v.g.jogadores[dq].nome + ', investigou (não foi você; não diga que foi você) ' : 'Você investigou ') + v.g.jogadores[k].nome + ' e a pessoa ' + (mem.inv[k] === 'assassino' ? 'É ASSASSINO (você viu sob a lua de sangue)' : mem.inv[k] === 'naoassassino' ? 'NÃO é assassino (você viu sob a lua de sangue)' : mem.inv[k] === 'saiu' ? 'SAIU de casa (é assassino, médico, investigador, policial ou anjo)' : 'FICOU em casa (não é assassino)') + '.'); });
   (v.g.visoes || []).filter(function (vi) { return vi.de === v.me && vi.traco; }).forEach(function (vi) { saber.push('Na noite ' + vi.n + ' você vigiava a casa de ' + v.g.jogadores[vi.alvo].nome + ' e viu de relance quem chegou: bate com ' + vi.quem.map(function (id) { return v.g.jogadores[id].nome; }).join(', ') + '. É um segredo seu: só conte se valer a pena.'); });
+  Object.keys(mem.confia || {}).forEach(function (k) { var jc = v.g.jogadores[k]; if (jc && jc.vivo && k != v.me) saber.push('Você ACREDITA em ' + jc.nome + ': ' + mem.confia[k] + '. A história bate com os fatos; se acusarem essa pessoa, defenda com esse argumento e não vote nela.'); });
   Object.keys(mem.contra || {}).forEach(function (k) { if (v.g.jogadores[k] && v.g.jogadores[k].vivo) saber.push('Atenção: ' + v.g.jogadores[k].nome + ' disse que ' + v.g.jogadores[mem.contra[k]].nome + ' ficou em casa e depois acusou essa mesma pessoa. Isso é contradição suspeita.'); });
   var pInv = me.papel === 'investigador' ? v.g.jogadores.filter(function (j) { return j.papel === 'investigador' && j.id !== v.me; })[0] : null;
   if (pInv) saber.push('Você faz dupla com o outro investigador, ' + pInv.nome + (pInv.vivo ? '' : ' (já morreu)') + '; vocês têm um chat secreto e um caderno de pistas em comum.');
   if (me.papel === 'medico' && v.g.ultimaProtecao != null) saber.push('Na última noite você protegeu ' + v.g.jogadores[v.g.ultimaProtecao].nome + '.');
   var objetivo = me.papel === 'vilao'
     ? 'Você quer que a cidade elimine inocentes. Minta com naturalidade, desvie suspeitas, jogue a culpa em outros e nunca admita ser assassino. Você pode até fingir ser o investigador. ' + (parceiro ? 'Seu parceiro assassino é ' + parceiro + ': nunca o acuse e defenda-o com sutileza.' : '')
-    : me.papel === 'bobo' ? 'Você é o Bobo e joga sozinho: só vence se a cidade te CONDENAR no julgamento. Pareça suspeito de forma convincente (contradiga-se um pouco, defenda-se mal, acuse sem motivo), mas sem confessar nada e sem dizer que é o Bobo.'
+    : me.papel === 'bobo' ? 'Você é o Bobo e joga sozinho: só vence se a cidade te CONDENAR no julgamento. Seu jogo é fazer a cidade acreditar que VOCÊ é o assassino, sem dar na cara: deixe escapar "atos falhos" (fale da noite como quem estava lá, saiba um detalhe que não deveria, corrija-se rápido: "quer dizer, eu imagino que..."), defenda demais quem está sendo acusado como se protegesse um parceiro, mude de assunto quando falarem de você e dê álibis vagos. Nunca confesse, nunca diga que é o Bobo e não exagere: precisa parecer um assassino tentando se esconder.'
     : 'Você quer descobrir o assassino. Use as pistas e desconfie de contradições. ' + (ESTRATEGIA[me.papel] || '');
   return 'Você é ' + me.nome + ', morador da cidade num jogo de dedução social chamado "Cidade Dorme", conversando por chat com pessoas reais. Personalidade: ' + p.jeito + '.\n' +
     'Regras: à noite o assassino mata alguém; o médico protege uma pessoa; o investigador descobre se alguém "saiu de casa" (assassino, médico, investigador, policial e anjo saem, os outros ficam); o vingador leva alguém junto quando morre; o anjo pode ressuscitar alguém uma vez; o policial pode prender alguém uma noite; o bobo vence sozinho se for condenado. ' +
@@ -350,6 +368,7 @@ function falaPronta(v, mem, tipo, extra) {
     if (nomeSus && /vot|acus|suspeit|quem|matou|assassin/.test(q)) return preencher(sortear(F.respVoto), extra.nome, nomeSus);
     return preencher(sortear(F.respGeral), extra.nome, nomeSus || 'ninguém ainda');
   }
+  if (g.jogadores[v.me].papel === 'bobo' && (tipo === 'debate' || tipo === 'mencionado') && Math.random() < 0.55) return sortear(F.bobo);
   if (tipo === 'mencionado' && Math.random() < 0.6) return sortear(F.defender);
   var s = suspeito(v, mem);
   if (s.id != null && (s.val > 1.5 || Math.random() < 0.25)) return preencher(sortear(F.acusar), g.jogadores[s.id].nome);
@@ -620,6 +639,7 @@ IA.aoChat = function (m, api) {
       else if (/saiu de casa|saiu ontem|saindo/.test(txt)) c[j.id] = 'saiu';
       if (ACUSA.test(txt) && c[j.id] === 'ficou' && !/fic(ou|aram) em casa/.test(txt) && m.de !== i) { mem.susp[m.de] = (mem.susp[m.de] || 0) + 4; (mem.contra = mem.contra || {})[m.de] = j.id; }
     });
+    crer(v, mem, m, txt, i, me);
     var citou = false;
     v.g.jogadores.forEach(function (j) {
       if (!j.vivo || j.id === m.de || txt.indexOf(j.nome.toLowerCase()) < 0) return;
