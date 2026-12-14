@@ -400,7 +400,9 @@ function podeEscrever(pid) {
   if (!j || G.tela === 'fim') return { cidade: true, assassinos: !!(j && j.papel === 'vilao'), mortos: !!(j && !j.vivo), investigacao: inv };
   /* quem a nave levou fica fora do dia: não fala na cidade */
   var naNave = G.g.abduzido === pid && G.fase !== 'noite';
-  return { cidade: j.vivo && diaAberto() && !naNave, assassinos: j.papel === 'vilao' && j.vivo && !naNave, mortos: !j.vivo, investigacao: inv && j.vivo && !naNave };
+  /* noite dos mortos-vivos: os mortos não falam */
+  var mudos = G.g.evento === 'mortos' && G.fase === 'noite';
+  return { cidade: j.vivo && diaAberto() && !naNave, assassinos: j.papel === 'vilao' && j.vivo && !naNave, mortos: !j.vivo && !mudos, investigacao: inv && j.vivo && !naNave };
 }
 function restante() {
   if (G.tela !== 'debate' && G.tela !== 'defesa' && G.tela !== 'ultimas') return G.total || 0;
@@ -410,12 +412,12 @@ function viewFor(pid) {
   var g = G.g, me = g ? g.jogadores[pid] : null, tela = G.tela, msg = '';
   if (g && me) {
     if (G.fase === 'cartas') { msg = 'cartas'; tela = G.prontos[pid] ? 'aguarde' : 'carta'; }
-    else if (G.fase === 'noite') { msg = 'noite'; tela = !me.vivo ? (Motor.fantasmaPode(g, pid) ? (G.feitos[pid] ? 'aguarde' : 'acao') : 'espera') : (G.invs[pid] && !G.invs[pid].visto) ? 'investigacao' : G.feitos[pid] ? 'aguarde' : 'acao'; }
-    else if (G.fase === 'voto') { msg = g.abduzido === pid ? 'abduzido' : 'voto'; tela = !me.vivo ? 'espera' : (G.feitos[pid] || g.abduzido === pid) ? 'aguarde' : 'voto'; }
+    else if (G.fase === 'noite') { msg = 'noite'; tela = !me.vivo ? (Motor.mortoAge(g, pid) ? (G.feitos[pid] ? 'aguarde' : 'acao') : 'espera') : (G.invs[pid] && !G.invs[pid].visto) ? 'investigacao' : G.feitos[pid] ? 'aguarde' : 'acao'; }
+    else if (G.fase === 'voto') { msg = g.abduzido === pid ? 'abduzido' : g.assombrado === pid ? 'assombrado' : 'voto'; tela = !me.vivo ? 'espera' : (G.feitos[pid] || !Motor.podeVotar(g, pid)) ? 'aguarde' : 'voto'; }
     else if (G.fase === 'juri') {
       msg = pid === G.rv.acusado ? 'reu' : 'juri';
-      if (g.abduzido === pid) msg = 'abduzido';
-      tela = !me.vivo ? 'espera' : (pid === G.rv.acusado || (pid in G.juri) || G.pulados[pid] || g.abduzido === pid) ? 'aguarde' : 'juri';
+      if (g.abduzido === pid) msg = 'abduzido'; else if (g.assombrado === pid && pid !== G.rv.acusado) msg = 'assombrado';
+      tela = !me.vivo ? 'espera' : (pid === G.rv.acusado || (pid in G.juri) || G.pulados[pid] || !Motor.podeVotar(g, pid)) ? 'aguarde' : 'juri';
     } else if (G.tela === 'vinganca') { msg = 'vinganca'; tela = pid === G.rev.id ? 'vinganca' : 'aguarde'; }
   }
   var pend = pendentes();
@@ -451,7 +453,7 @@ function comecarJogo() {
 function abrirNoite() {
   Motor.iniciarNoite(G.g, null, G.eventos);
   G.fase = 'publico'; G.tela = 'noiteIntro'; G.feitos = {}; G.invs = {};
-  G.fantasmasNoite = {}; G.g.jogadores.forEach(function (j) { if (Motor.fantasmaPode(G.g, j.id)) G.fantasmasNoite[j.id] = true; });
+  G.fantasmasNoite = {}; G.g.jogadores.forEach(function (j) { if (Motor.mortoAge(G.g, j.id)) G.fantasmasNoite[j.id] = true; });
   chatSistema('cidade', 'A noite ' + G.g.noite + ' caiu. O chat da cidade fecha até o amanhecer.');
 }
 /* com 'revelar carta' desligado, a carta de quem morre só aparece no fim */
@@ -579,7 +581,7 @@ function hostAcao(pid, act, v, sel) {
     case 'pronto': if (G.fase === 'cartas' && !G.prontos[pid]) { G.prontos[pid] = true; checarFase(); } break;
     case 'iniciarNoite': if (G.tela === 'noiteIntro') { G.fase = 'noite'; G.tela = 'noite'; G.feitos = {}; G.invs = {}; G.escolhas = {}; G.conflito = 0; G.ultEsc = null; } break;
     case 'agir':
-      if (G.fase === 'noite' && (vivo(pid) || Motor.fantasmaPode(g, pid)) && !G.feitos[pid] && !G.invs[pid] && (num == null ? Motor.opcional(g, pid) || !Motor.alvos(g, pid).length : alvoValido(pid, num))) {
+      if (G.fase === 'noite' && (vivo(pid) || Motor.mortoAge(g, pid)) && !G.feitos[pid] && !G.invs[pid] && (num == null ? Motor.opcional(g, pid) || !Motor.alvos(g, pid).length : alvoValido(pid, num))) {
         if (dupla(pid) && num != null) { escolherDupla(pid, num); checarFase(); break; }
         var r = Motor.agir(g, pid, num);
         if (r) G.invs[pid] = { alvo: num, r: r, visto: false }; else G.feitos[pid] = true;
@@ -913,6 +915,7 @@ T.aguarde = function () {
     voto: ['Acusação enviada', 'Esperando as outras acusações.', 1, 'Dia ' + (S.g ? S.g.dia : '')],
     juri: ['Voto enviado', 'Esperando o resto da cidade decidir.', 1, 'Julgamento'],
     abduzido: ['A nave te levou', 'Hoje você não vota e não pode ser acusado. Amanhã você volta.', 1, 'Dia ' + (S.g ? S.g.dia : '')],
+    assombrado: ['Os mortos te apontaram', 'Os mortos-vivos rondaram sua casa a noite toda. Hoje você não vota, mas pode falar e se defender.', 1, 'Dia ' + (S.g ? S.g.dia : '')],
     reu: ['A cidade decide seu destino', 'Você não vota no próprio julgamento. Respire fundo.', 1, 'Julgamento'],
     vinganca: [esc(rev) + ' não vai sozinho', esc(rev) + ' está escolhendo quem cai junto...', 0, 'A vingança']
   }[m] || ['Aguarde', 'Esperando os outros jogadores.', 0, ''];

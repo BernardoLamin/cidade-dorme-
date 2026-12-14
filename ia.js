@@ -222,6 +222,7 @@ function suspeito(v, mem, excluir) {
 function escolherNoite(v, mem) {
   var g = v.g, me = g.jogadores[v.me], alvos = Motor.alvos(g, v.me);
   if (!alvos.length) return null;
+  if (!me.vivo && g.evento === 'mortos') { var sm = suspeito(v, mem).id; return sm != null ? sm : alvos[Math.floor(Math.random() * alvos.length)].id; }
   if (!me.vivo) return g.noite >= 2 && Math.random() < 0.6 ? suspeito(v, mem).id : null;
   if (me.papel === 'vilao') {
     if (g.acoes.ataque != null && alvos.some(function (a) { return a.id === g.acoes.ataque; })) return g.acoes.ataque;
@@ -298,6 +299,7 @@ function sistemaPrompt(v, slot) {
   Object.keys(mem.espiou || {}).forEach(function (k) { saber.push('Você espiou pela janela a casa de ' + v.g.jogadores[k].nome + ' e ' + ESPIA_R[mem.espiou[k]] + '.'); });
   Object.keys(mem.inv).forEach(function (k) { var dq = (mem.invDe || {})[k]; saber.push((dq != null && dq !== v.me ? 'Seu parceiro de investigação, ' + v.g.jogadores[dq].nome + ', investigou (não foi você; não diga que foi você) ' : 'Você investigou ') + v.g.jogadores[k].nome + ' e a pessoa ' + (mem.inv[k] === 'assassino' ? 'É ASSASSINO (você viu sob a lua de sangue)' : mem.inv[k] === 'naoassassino' ? 'NÃO é assassino (você viu sob a lua de sangue)' : mem.inv[k] === 'saiu' ? 'SAIU de casa (é assassino, médico, investigador, policial ou anjo)' : 'FICOU em casa (não é assassino)') + '.'); });
   (v.g.visoes || []).filter(function (vi) { return vi.de === v.me && vi.traco; }).forEach(function (vi) { saber.push('Na noite ' + vi.n + ' você vigiava a casa de ' + v.g.jogadores[vi.alvo].nome + ' e viu de relance quem chegou: bate com ' + vi.quem.map(function (id) { return v.g.jogadores[id].nome; }).join(', ') + '. É um segredo seu: só conte se valer a pena.'); });
+  if (v.g.assombrado != null && v.g.jogadores[v.g.assombrado] && v.g.jogadores[v.g.assombrado].vivo) saber.push('Na noite dos mortos-vivos, os mortos apontaram para ' + (v.g.assombrado === v.me ? 'VOCÊ' : v.g.jogadores[v.g.assombrado].nome) + ': essa pessoa não vota hoje. É uma pista dos mortos (que podem ter errado ou sido enganados), não uma prova.');
   Object.keys(mem.confia || {}).forEach(function (k) { var jc = v.g.jogadores[k]; if (jc && jc.vivo && k != v.me) saber.push('Você ACREDITA em ' + jc.nome + ': ' + mem.confia[k] + '. A história bate com os fatos; se acusarem essa pessoa, defenda com esse argumento e não vote nela.'); });
   Object.keys(mem.contra || {}).forEach(function (k) { if (v.g.jogadores[k] && v.g.jogadores[k].vivo) saber.push('Atenção: ' + v.g.jogadores[k].nome + ' disse que ' + v.g.jogadores[mem.contra[k]].nome + ' ficou em casa e depois acusou essa mesma pessoa. Isso é contradição suspeita.'); });
   var pInv = me.papel === 'investigador' ? v.g.jogadores.filter(function (j) { return j.papel === 'investigador' && j.id !== v.me; })[0] : null;

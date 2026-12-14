@@ -43,23 +43,27 @@
       return j.id !== id;
     });
   }
-  var EVENTOS = ['apagao', 'tempestade', 'carta', 'furia', 'nave', 'lua', 'festa', 'testemunha'];
+  var EVENTOS = ['apagao', 'tempestade', 'carta', 'furia', 'nave', 'lua', 'festa', 'testemunha', 'mortos'];
   /* papéis com ação opcional: podem passar a noite sem agir */
   function opcional(g, id) { var j = g.jogadores[id], p = j.papel; return !j.vivo || p === 'anjo' || p === 'policial'; }
   /* fantasma: quem morreu pode voltar UMA noite para acompanhar alguém; de manhã a cidade recebe o que ele viu, sem saber quem é */
   function fantasmaPode(g, id) { var j = g.jogadores[id]; return !g.semFant && !!j && !j.vivo && !(g.fantUsou || {})[id]; }
+  /* noite dos mortos-vivos: todo morto age (assombra alguém), mesmo quem já voltou como fantasma */
+  function mortoAge(g, id) { var j = g.jogadores[id]; return !!j && !j.vivo && (g.evento === 'mortos' || fantasmaPode(g, id)); }
   /* eventos: a partir da 2a noite, 65% de chance; nunca o mesmo duas vezes seguidas */
   function iniciarNoite(g, rnd, comEventos, semSegredo) {
     rnd = rnd || Math.random;
-    g.noite++; g.acoes = { ataque: null, protegido: null, investigado: null, preso: null, revive: null, fant: [] }; g.evento = null; g.abduzido = null;
+    g.noite++; g.acoes = { ataque: null, protegido: null, investigado: null, preso: null, revive: null, fant: [], assombra: {} }; g.evento = null; g.abduzido = null; g.assombrado = null;
     if (comEventos && g.noite >= 2 && rnd() < 0.65) {
-      var op = EVENTOS.filter(function (e) { return e !== g.ultimoEvento && !(semSegredo && e === 'testemunha'); });
+      var mortos = g.jogadores.filter(function (j) { return !j.vivo; }).length;
+      var op = EVENTOS.filter(function (e) { return e !== g.ultimoEvento && !(semSegredo && e === 'testemunha') && !(e === 'mortos' && (mortos < 2 || g.semFant)); });
       g.evento = g.ultimoEvento = op[Math.floor(rnd() * op.length)];
     }
   }
   function agir(g, id, alvo) {
     var p = g.jogadores[id].papel;
     if (!g.jogadores[id].vivo) {
+      if (g.evento === 'mortos') { if (alvo != null && g.jogadores[alvo] && g.jogadores[alvo].vivo) (g.acoes.assombra || (g.acoes.assombra = {}))[id] = alvo; return null; }
       if (alvo != null && fantasmaPode(g, id)) { g.fantUsou = g.fantUsou || {}; g.fantUsou[id] = true; (g.acoes.fant || (g.acoes.fant = [])).push({ de: id, alvo: alvo }); }
       return null;
     }
@@ -127,11 +131,20 @@
     g.imune = revivido;
     g.sairam = g.jogadores.filter(function (j) { return saiuNoite(j.id); }).map(function (j) { return j.id; });
     var fantasmas = (a.fant || []).map(function (f) { return { alvo: f.alvo, saiu: saiuNoite(f.alvo) }; });
+    /* mortos-vivos: quem os mortos mais apontaram fica sem voto no dia (empate: ninguém) */
+    var assombrado = null, assombros = 0;
+    if (g.evento === 'mortos') {
+      var cont = {}, max = 0, lider = [];
+      Object.keys(a.assombra || {}).forEach(function (k) { var al = a.assombra[k]; if (!g.jogadores[al].vivo) return; cont[al] = (cont[al] || 0) + 1; assombros++; });
+      Object.keys(cont).forEach(function (k) { if (cont[k] > max) { max = cont[k]; lider = [Number(k)]; } else if (cont[k] === max) lider.push(Number(k)); });
+      if (lider.length === 1) assombrado = lider[0];
+    }
+    g.assombrado = assombrado;
     g.ultimaProtecao = a.protegido; g.dia++; g.votos = {};
     if (g.evento === 'nave') { var vv = vivos(g); g.abduzido = vv.length > 3 ? vv[Math.floor(rnd() * vv.length)].id : null; if (g.abduzido == null) g.evento = null; }
-    if (g.hist) g.hist.push({ t: 'noite', n: g.noite, ataque: a.ataque, protegido: a.protegido, investigado: a.investigado, morreu: eliminado, salvo: salvo, evento: g.evento, preso: a.preso, revivido: revivido, bloqueado: bloqueado, abduzido: g.abduzido, fantasmas: fantasmas });
+    if (g.hist) g.hist.push({ t: 'noite', n: g.noite, ataque: a.ataque, protegido: a.protegido, investigado: a.investigado, morreu: eliminado, salvo: salvo, evento: g.evento, preso: a.preso, revivido: revivido, bloqueado: bloqueado, abduzido: g.abduzido, fantasmas: fantasmas, assombrado: assombrado });
     checarVitoria(g);
-    return { eliminado: eliminado, salvo: salvo, preso: a.preso, revivido: revivido, fantasmas: fantasmas };
+    return { eliminado: eliminado, salvo: salvo, preso: a.preso, revivido: revivido, fantasmas: fantasmas, assombrado: assombrado, assombros: assombros, mortosVivos: g.evento === 'mortos' };
   }
   /* espiar pela janela (quem não age à noite): pista fraca e incerta.
      Saiu de casa: 55% vulto, 35% escuro, 10% quieto. Ficou: 55% quieto, 35% escuro, 10% vulto. */
@@ -197,13 +210,13 @@
     return { traco: e.traco, txt: TRACOS[e.traco].txt, quem: e.quem };
   }
   function dupla(g) { return g.jogadores.filter(function (j) { return j.papel === 'investigador'; }).length > 1; }
-  function podeVotar(g, id) { var j = g.jogadores[id]; return !!j && j.vivo && g.abduzido !== id; }
+  function podeVotar(g, id) { var j = g.jogadores[id]; return !!j && j.vivo && g.abduzido !== id && g.assombrado !== id; }
   function acusavel(g, id) { var j = g.jogadores[id]; return !!j && j.vivo && g.abduzido !== id && g.imune !== id; }
   function votar(g, id, alvo) { g.votos[id] = alvo; }
   function apurarAcusacao(g) {
     var cont = {}, max = 0, lider = [];
     Object.keys(g.votos).forEach(function (k) {
-      var a = g.votos[k]; if (a == null || a === g.abduzido || a === g.imune || Number(k) === g.abduzido) return;
+      var a = g.votos[k]; if (a == null || a === g.abduzido || a === g.imune || Number(k) === g.abduzido || Number(k) === g.assombrado) return;
       cont[a] = (cont[a] || 0) + 1;
     });
     Object.keys(cont).forEach(function (k) {
@@ -248,6 +261,6 @@
     return embaralhar([ass[Math.floor(rnd() * ass.length)].id, outros[0].id, outros[1].id], rnd);
   }
   var api = { novoJogo: novoJogo, vivos: vivos, parceiro: parceiro, alvos: alvos, iniciarNoite: iniciarNoite, agir: agir,
-    resolverNoite: resolverNoite, votar: votar, testemunha: testemunha, podeVotar: podeVotar, acusavel: acusavel, opcional: opcional, fantasmaPode: fantasmaPode, EXTRAS: EXTRAS, apurarAcusacao: apurarAcusacao, julgar: julgar, pista: pista, vingar: vingar, cartaAnonima: cartaAnonima, duelo: duelo, dupla: dupla, pistaCena: pistaCena, TRACOS: TRACOS, checarVitoria: checarVitoria, embaralhar: embaralhar };
+    resolverNoite: resolverNoite, votar: votar, testemunha: testemunha, podeVotar: podeVotar, acusavel: acusavel, opcional: opcional, fantasmaPode: fantasmaPode, mortoAge: mortoAge, EXTRAS: EXTRAS, apurarAcusacao: apurarAcusacao, julgar: julgar, pista: pista, vingar: vingar, cartaAnonima: cartaAnonima, duelo: duelo, dupla: dupla, pistaCena: pistaCena, TRACOS: TRACOS, checarVitoria: checarVitoria, embaralhar: embaralhar };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Motor = api;
 })(this);
