@@ -640,7 +640,7 @@ var TELAS = {
   },
   noiteIntro: function () {
     var fala = NARRA_NOITE[Math.min(S.g.noite, NARRA_NOITE.length) - 1];
-    var ev = S.g.evento, cenaN = ev === 'apagao' ? video('apagao.mp4', 'noite.jpg', 'apagao', 'data-som') : ev === 'lua' ? video('lua_sangue.mp4', 'lua_sangue_poster.jpg', '', 'loop data-som') : ev === 'festa' ? festaCena() : S.g.noite === 1 ? video('abertura.mp4', 'abertura_poster.jpg') : video('anoitecer.mp4', 'noite.jpg');
+    var ev = S.g.evento, cenaN = ev === 'apagao' ? video('apagao.mp4', 'noite.jpg', 'apagao', 'data-som') : ev === 'lua' ? video('lua_sangue.mp4', 'lua_sangue_poster.jpg', '', 'loop data-som') : ev === 'festa' ? festaCena() : ev === 'mortos' ? video('mortos.mp4', 'mortos_poster.jpg') : S.g.noite === 1 ? video('abertura.mp4', 'abertura_poster.jpg') : video('anoitecer.mp4', 'noite.jpg');
     var cor = { apagao: '#b3141c', lua: '#b3141c', festa: '#7a55c7', mortos: '#2f8f5b' }[ev];
     return ['noite', cenaN + '<div class="corpo centro"><p class="rotulo">Noite ' + S.g.noite + '</p><h1 tabindex="-1">' + (ev === 'festa' ? 'A cidade não dorme hoje' : 'A cidade dorme') + '</h1>' +
       '<p style="color:var(--fg);font-size:18px">' + fala + '</p>' +
@@ -736,7 +736,7 @@ var TELAS = {
     });
     if (r.mortosVivos) card += '<div class="cartao revela assombro">' + (r.assombrado != null ? av(r.assombrado) + '<h2 style="color:#2f8f5b;font-size:24px">Os mortos apontaram para ' + esc(J(r.assombrado).nome) + '</h2><p>Os mortos-vivos passaram a noite rondando a casa de ' + esc(J(r.assombrado).nome) + '. Hoje essa pessoa <b>não vota</b>. Os mortos podem ter errado... ou não.</p>' : '<h2 style="color:#2f8f5b;font-size:24px">Os mortos não se entenderam</h2><p>Os mortos-vivos rondaram a cidade, mas ' + (r.assombros ? 'cada um apontou para um lado' : 'ninguém foi assombrado') + '. Hoje todos votam.</p>') + '</div>';
     if (r.preso != null) card += '<div class="cartao revela preso">' + av(r.preso) + '<h2 style="color:#1f6fb3;font-size:24px">' + esc(J(r.preso).nome) + ' passou a noite preso</h2><p>O policial fez sua prisão. O preso não agiu e ninguém pôde tocá-lo.</p></div>';
-    return ['dia', (r.revivido != null ? cenaFx('anjo') : r.preso != null ? cenaFx('policia') : r.salvo && r.eliminado == null ? video('salvo.mp4', 'salvo_poster.jpg') : video('amanhecer.mp4', 'dia.jpg')) + '<div class="corpo centro"><p class="rotulo">Dia ' + S.g.dia + '</p><h1 tabindex="-1">A cidade acorda</h1>' +
+    return ['dia', (r.mortosVivos && r.assombrado != null && r.eliminado == null ? '<img class="cena" src="' + A + 'mortos_poster.jpg" alt="">' : r.revivido != null ? cenaFx('anjo') : r.preso != null ? cenaFx('policia') : r.salvo && r.eliminado == null ? video('salvo.mp4', 'salvo_poster.jpg') : video('amanhecer.mp4', 'dia.jpg')) + '<div class="corpo centro"><p class="rotulo">Dia ' + S.g.dia + '</p><h1 tabindex="-1">A cidade acorda</h1>' +
       '<p class="pulsa" id="sus" style="color:var(--fg);font-size:19px">Todos abrem os olhos...</p>' + card +
       '<p class="revela">Restam ' + n + ' jogadores.</p><div class="cresce"></div>' +
       '<button type="button" class="btn revela" data-act="aposAmanhecer">' + (r.eliminado != null ? textoAposMorte('Continuar') : 'Continuar') + '</button></div>'];
