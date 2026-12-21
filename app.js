@@ -62,7 +62,7 @@ try { var hm = /[#&]chave=([^&]+)/.exec(location.hash); if (hm) { gravarLS('iach
 var tokenSalvo = lerLS('token', '');
 if (!tokenSalvo) { tokenSalvo = Math.random().toString(36).slice(2) + Date.now().toString(36); gravarLS('token', tokenSalvo); }
 var salaUrl = ''; try { salaUrl = (new URLSearchParams(location.search).get('sala') || '').toUpperCase().slice(0, 4); } catch (e) {}
-var S = { tela: 'menu', modo: 'local', souHost: false, me: 0, lobby: [], esperando: [], chat: [], chatCanais: [], chatPode: {}, nomeOnline: lerLS('nome', ''), semLegenda: !!lerLS('semLegenda', ''), meuAv: Number(lerLS('avatar', '1')) || 1, avs: null, codigo: salaUrl, token: tokenSalvo, iaChave: lerLS('iachave', ''), nBots: 5, erro: '', n: 6, nA: 1, vingador: true, eventos: true, revelar: true, inv2: true, ultimasOn: true, alibiOn: true, fantOn: true, dueloOn: true, voz: false, nomes: ['', '', '', '', '', '', '', ''], minutos: 2, g: null, fase: null, fila: [], idx: 0, sel: undefined, virada: false };
+var S = { tela: salaUrl ? 'menu' : 'escolha', modo: 'local', souHost: false, me: 0, lobby: [], esperando: [], chat: [], chatCanais: [], chatPode: {}, nomeOnline: lerLS('nome', ''), semLegenda: !!lerLS('semLegenda', ''), meuAv: Number(lerLS('avatar', '1')) || 1, avs: null, codigo: salaUrl, token: tokenSalvo, iaChave: lerLS('iachave', ''), nBots: 5, erro: '', n: 6, nA: 1, vingador: true, eventos: true, revelar: true, inv2: true, ultimasOn: true, alibiOn: true, fantOn: true, dueloOn: true, voz: false, nomes: ['', '', '', '', '', '', '', ''], minutos: 2, g: null, fase: null, fila: [], idx: 0, sel: undefined, virada: false };
 var relogio = null, esperas = [], batimento = null;
 var calmo = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 function um() { return S.nA === 1; }
@@ -544,7 +544,8 @@ var ACOES = {
   trocar: function () { S.tela = 'inicio'; S.g = null; S.placar = null; },
   jogarLocal: function () { S.erro = ''; S.avs = null; S.tela = 'inicio'; },
   escAv: function (v) { S.meuAv = Number(v) || 1; gravarLS('avatar', String(S.meuAv)); },
-  menu: function () { S.erro = ''; S.tela = 'menu'; }
+  menu: function () { S.erro = ''; S.tela = 'menu'; },
+  escolher: function () { S.erro = ''; S.tela = 'escolha'; }
 };
 /* qualquer toque na tela retoma o áudio (o iPhone só deixa retomar dentro de um toque) */
 ['touchend', 'click', 'keydown'].forEach(function (ev) { document.addEventListener(ev, function () { if (!Som.ctx || Som.ctx.state !== 'running' || !Som._destravado) { Som.init(); Som.destravar(); } }, true); });
@@ -556,7 +557,7 @@ app.addEventListener('click', function (e) {
   if (b.dataset.act === 'regras') { abrirRegras(); return; }
   if (b.dataset.act === 'rpAbrir') { S.rpAberto = !S.rpAberto; render(false); return; }
   if (b.dataset.act === 'instalar') { instalar(); return; }
-  if (b.dataset.act === 'detetive') { location.href = 'detetive.html'; return; }
+  if (b.dataset.act === 'abrirJogo') { abrirJogo(b); return; }
   if (b.dataset.act === 'testarVoz') {
     var sm = b.querySelector('small'), tit = b.querySelector('b'), ic = b.querySelector('.rpcheck');
     var parado = function (m) { b.removeAttribute('data-tocando'); tit.textContent = 'Testar a narração'; ic.textContent = '▶'; if (m) sm.textContent = m; };
@@ -581,7 +582,24 @@ app.addEventListener('input', function (e) {
 });
 
 /* ---------- telas ---------- */
+/* tela inicial: um cartaz para cada jogo */
+function cartaz(id, fundo, arte, tit, txt, info) {
+  return '<button type="button" class="cartaz c-' + id + '" data-act="abrirJogo" data-v="' + id + '"><img class="cfundo" src="' + A + fundo + '" alt=""><span class="carte" aria-hidden="true">' + arte + '</span>' +
+    '<span class="ctxt"><b>' + tit + '</b><span>' + txt + '</span><small>' + info + '</small><i>Jogar</i></span></button>';
+}
+function abrirJogo(b) {
+  var v = b.dataset.v, calmo = window.matchMedia && matchMedia('(prefers-reduced-motion:reduce)').matches; if (b.parentNode.classList.contains('foi')) return;
+  Som.tom(520, 0.12, 'triangle', 0.12); Som.tom(780, 0.2, 'triangle', 0.1, 0.09); vibrar(20); b.parentNode.classList.add('foi'); b.classList.add('este');
+  setTimeout(function () { if (v === 'detetive') location.href = 'detetive.html'; else { S.tela = 'menu'; render(true); } }, calmo ? 0 : 430);
+}
+/* voltar do detetive pelo botão do navegador: a tela guardada volta no meio da animação */
+window.addEventListener('pageshow', function (e) { if (e.persisted && S.tela === 'escolha') render(true); });
 var TELAS = {
+  escolha: function () {
+    return ['noite', '<div class="escolha"><h1 class="sr" tabindex="-1">Escolha o jogo</h1>' +
+      cartaz('dorme', 'noite.jpg', ['investigador', 'medico', 'vilao'].map(function (c) { return '<img src="' + A + 'carta_' + c + '.jpg" alt="">'; }).join(''), 'Cidade<br>Dorme', 'À noite alguém mata. De dia, vocês votam.', '5 a 8 jogadores, amigos ou IA') +
+      cartaz('detetive', 'mapa_caso.webp', '<img class="cenv" src="' + A + 'envelope.webp" alt=""><img class="cfaca" src="' + A + 'arma_faca.webp" alt=""><img class="cmar" src="' + A + 'arma_martelo.webp" alt="">', 'O Caso<br>da Cidade', 'Quem foi, com que arma e onde?', 'Você contra detetives da IA') + '</div>'];
+  },
   menu: function () {
     return ['noite', cena('noite.jpg') + '<div class="corpo">' +
       '<div><h1 class="titulo" tabindex="-1">CIDADE DORME</h1><p style="margin-top:8px">Alguém entre vocês mata à noite. Descubra quem antes que seja tarde.</p>' +
@@ -598,7 +616,7 @@ var TELAS = {
       '<div class="linha" style="align-items:flex-end"><label class="campo" style="flex:1"><span class="rotulo">Código da sala</span><input type="text" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" data-campo="codigo" value="' + esc(S.codigo) + '" placeholder="Ex.: LUA7" class="codigo"></label>' +
       '<button type="button" class="btn sec" data-act="entrarSala" style="width:auto;min-height:56px;padding:0 22px">Entrar</button></div>' +
       '<div class="ou"><span>sem internet ou sem amigos</span></div>' +
-      btn('solo', 'Jogar sozinho contra a IA', 'sec') + btn('detetive', 'Modo detetive: O Caso da Cidade', 'sec') + btn('jogarLocal', 'Um celular só, passando de mão em mão', 'sec') + btn('entrarTV', 'Usar esta tela como TV (telão)', 'sec') +
+      btn('solo', 'Jogar sozinho contra a IA', 'sec') + btn('jogarLocal', 'Um celular só, passando de mão em mão', 'sec') + btn('entrarTV', 'Usar esta tela como TV (telão)', 'sec') +
       (instalado() ? '' : btn('instalar', 'Instalar o jogo no celular', 'sec')) +
       '<p style="text-align:center"><a href="privacidade.html" style="color:#c9c3ea;font-size:13px">Política de privacidade</a></p></div>'];
   },
@@ -1133,9 +1151,11 @@ function render(mudou) {
   limpar();
   var r = TELAS[S.tela]();
   document.body.className = r[0];
-  app.innerHTML = r[1] + botaoSom() + '<button type="button" class="som ajuda" data-act="regras" aria-label="Como jogar">?</button>' +
-    (S.tela !== 'menu' && S.tela !== 'conectando' ? botaoLegenda() : '') +
-    (S.tela !== 'menu' && S.tela !== 'conectando' ? '<button type="button" class="som sairbtn" data-act="pedirSair" aria-label="Sair para o menu"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4H5v16h5M14 8l4 4-4 4M18 12H9" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>' : '');
+  var fora = S.tela === 'menu' || S.tela === 'conectando' || S.tela === 'escolha';
+  app.innerHTML = r[1] + botaoSom() + (S.tela === 'escolha' ? '' : '<button type="button" class="som ajuda" data-act="regras" aria-label="Como jogar">?</button>') +
+    (S.tela === 'menu' ? '<button type="button" class="som voltarbtn" data-act="escolher" aria-label="Escolher outro jogo"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>' : '') +
+    (!fora ? botaoLegenda() : '') +
+    (!fora ? '<button type="button" class="som sairbtn" data-act="pedirSair" aria-label="Sair para o menu"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4H5v16h5M14 8l4 4-4 4M18 12H9" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>' : '');
   if (CD.posRender) CD.posRender(mudou);
   if (S.animar) { S.animar = false; var c = app.querySelector('.carta'); if (c) { c.classList.remove('virada'); void c.offsetWidth; c.classList.add('virada'); } }
   if (mudou) {

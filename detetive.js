@@ -47,7 +47,7 @@ function inicio() {
     '<div><div class="rot">Quem é você?</div><div class="quem">' + D.SUSPEITOS.map(function (s) { return '<button type="button" data-a="av" data-v="' + s.av + '" aria-pressed="' + (pref.av === s.av) + '">' + av(s.av) + s.nome + '</button>'; }).join('') + '</div></div>' +
     '<div><div class="rot">Quantos detetives na mesa?</div><div class="lin">' + [3, 4, 5, 6].map(function (n) { return '<button type="button" class="seg" data-a="n" data-v="' + n + '" aria-pressed="' + (pref.n === n) + '">' + n + '</button>'; }).join('') + '</div></div>' +
     '<div><div class="rot">Dificuldade</div><div class="lin">' + ['Fácil', 'Normal', 'Difícil'].map(function (t, i) { return '<button type="button" class="seg" data-a="nivel" data-v="' + (i + 1) + '" aria-pressed="' + (pref.nivel === i + 1) + '">' + t + '</button>'; }).join('') + '</div></div>' +
-    '<button type="button" class="btn" data-a="comecar">Abrir o caso</button><div class="lin"><button type="button" class="btn sec" data-a="regras">Como jogar</button><button type="button" class="btn sec" data-a="voltar">Cidade Dorme</button></div></div>';
+    '<button type="button" class="btn" data-a="comecar">Abrir o caso</button><div class="lin"><button type="button" class="btn sec" data-a="regras">Como jogar</button><button type="button" class="btn sec" data-a="voltar">Outros jogos</button></div></div>';
 }
 function regras() {
   abrir('<div class="cab"><h2>Como jogar</h2><button type="button" class="ic" data-a="fechar" aria-label="Fechar">' + I.x + '</button></div>' +

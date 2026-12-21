@@ -868,6 +868,8 @@ T.menu = function () {
   if (x) r[1] = r[1].replace('<div class="corpo">', '<div class="corpo"><div class="retomar"><p>Você estava numa partida.</p>' + x + '</div>');
   return r;
 };
+/* estava numa partida: abre direto no menu, onde fica o botão de voltar para ela */
+if (S.tela === 'escolha') (function () { var h = lerSessao('sessao_host'); if ((h && h.G && h.G.fase !== 'lobby' && h.G.tela !== 'fim') || lerSessao('sessao_cli')) S.tela = 'menu'; })();
 T.conectando = function () {
   return ['noite', cena('noite.jpg', 'baixa') + '<div class="corpo centro"><p class="rotulo">Conexão</p><h1 tabindex="-1" class="pulsa">' + esc(S.conectandoMsg || 'Conectando...') + '</h1>' +
     '<p>Isso leva poucos segundos.</p><div class="cresce"></div>' + btn('sair', 'Cancelar', 'sec') + '</div>'];
