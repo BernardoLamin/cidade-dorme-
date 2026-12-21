@@ -1,0 +1,301 @@
+/* O Caso da Cidade: telas do modo detetive (você contra a IA). Regras em detetive-motor.js. */
+(function () {
+'use strict';
+var D = window.Caso, C = D.CARTAS, app = document.getElementById('app'), folha = document.getElementById('folha');
+function $(q, r) { return (r || document).querySelector(q); }
+function ler(k, p) { try { var v = localStorage.getItem('cd_det_' + k); return v == null ? p : v; } catch (e) { return p; } }
+function gravar(k, v) { try { localStorage.setItem('cd_det_' + k, v); } catch (e) {} }
+function sorte(v) { return v[Math.floor(Math.random() * v.length)]; }
+function maius(t) { return t.charAt(0).toUpperCase() + t.slice(1); }
+
+/* ---------- desenhos ---------- */
+function svg(d, extra) { return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"' + (extra || '') + '>' + d + '</svg>'; }
+var ICO = {
+  d1: '<path d="M4 11c0-3 3-5 8-5s8 2 8 5c0 1-1 2-2 2v5H6v-5c-1 0-2-1-2-2zM10 9v3M14 9v3"/>',
+  d2: '<path d="M3 18v-9M3 14h18v4M21 14c0-3-2-4-5-4h-5v4"/><circle cx="7" cy="11" r="1.6"/>',
+  d3: '<path d="M5 5h14v7c0 4-3 7-7 7s-7-3-7-7zM9 10h.5M14.500 10h.5M8.500 14c2 2 5 2 7 0"/>',
+  d5: '<path d="M3 9l9-5 9 5zM5 9v8M10 9v8M14 9v8M19 9v8M3 19h18"/>',
+  d7: '<path d="M12 6c-2-1.500-5-2-8-1.500V18c3-.5 6 0 8 1.500 2-1.500 5-2 8-1.500V4.500C17 4 14 4.500 12 6zM12 6v13"/>',
+  p: '<path d="M5 15h14c0 3-3 4-7 4s-7-1-7-4zM12 15V8M12 8c0-3-4-3-5 0M12 8c0-3 4-3 5 0"/>',
+  cli: '<path d="M9.500 4h5v5.500H20v5h-5.500V20h-5v-5.500H4v-5h5.500z"/>',
+  d8: '<path d="M7 4v16M4.500 4v4c0 2 5 2 5 0V4M17 20V4c-3 1-4 5-3 9h3"/>',
+  pol: '<path d="M12 3l7 2.500V11c0 5-3 8-7 10-4-2-7-5-7-10V5.500zM12 8l1.200 2.500 2.800.3-2 1.900.5 2.700-2.500-1.400-2.500 1.400.5-2.700-2-1.900 2.800-.3z"/>',
+  faca: '<path d="M4 20l5-5M9 15L19 4c1 5-2 9-8 13z" fill="#e9eef7"/><path d="M4 20l5-5" stroke-width="4"/>',
+  corda: '<ellipse cx="12" cy="9" rx="7" ry="5"/><ellipse cx="12" cy="13" rx="7" ry="5"/><path d="M17 16c2 1 2 3 1 5"/>',
+  veneno: '<path d="M10 3h4v4l3 4v8c0 1-1 2-2 2H9c-1 0-2-1-2-2v-8l3-4z" fill="#a8e07a"/><path d="M7 12h10M10 15.500h.1M14 15.500h.1M10.500 18.500h3"/>',
+  martelo: '<path d="M5 5h10l4 3-4 3H5z" fill="#c4cad8"/><path d="M10 11v10" stroke-width="3.500"/>',
+  tesoura: '<circle cx="7" cy="18" r="2.500"/><circle cx="17" cy="18" r="2.500"/><path d="M8.500 16L17 3M15.500 16L7 3"/>',
+  taco: '<path d="M5 20L16 5c1.500-2 5 .5 3.500 3L7 21z" fill="#d8a566"/><path d="M4 19l4 3"/>'
+};
+var I = {
+  bloco: svg('<path d="M6 3h12v18H6zM9 8h6M9 12h6M9 16h3"/>'), sair: svg('<path d="M15 5l-7 7 7 7"/>'),
+  som: svg('<path d="M4 9v6h4l5 4V5L8 9zM16.500 9c1.500 2 1.500 4 0 6"/>'), mudo: svg('<path d="M4 9v6h4l5 4V5L8 9zM16 9l5 6M21 9l-5 6"/>'), x: svg('<path d="M6 6l12 12M18 6L6 18"/>')
+};
+function av(n, hum, cls) { return '<img class="av ' + (cls || '') + '" src="assets/avatar_' + n + (hum ? '_' + hum : '') + '.jpg" alt="">'; }
+function carta(id, at) {
+  var c = C[id], tag = at ? 'button' : 'span';
+  return '<' + tag + (at ? ' type="button" ' + at : '') + ' class="carta ' + c.tipo + '">' + (c.tipo === 's' ? '<img src="assets/avatar_' + c.av + '.jpg" alt="">' : '<div>' + svg(ICO[id]) + '</div>') + '<b' + (c.nome.length > 9 ? ' class="lg"' : '') + '>' + c.nome + '</b></' + tag + '>';
+}
+function dado(n) { var p = { 1: [[2, 2]], 2: [[1, 1], [3, 3]], 3: [[1, 1], [2, 2], [3, 3]], 4: [[1, 1], [3, 1], [1, 3], [3, 3]], 5: [[1, 1], [3, 1], [2, 2], [1, 3], [3, 3]], 6: [[1, 1], [3, 1], [1, 2], [3, 2], [1, 3], [3, 3]] }[n]; return '<svg class="dado rola" viewBox="0 0 4 4" role="img" aria-label="' + n + '">' + p.map(function (q) { return '<circle cx="' + q[0] + '" cy="' + q[1] + '" r=".4"/>'; }).join('') + '</svg>'; }
+
+/* ---------- som ---------- */
+var ctx = null, comSom = ler('som', '1') === '1';
+function nota(f, t0, dur, tipo, vol) { if (!comSom || !ctx) return; var o = ctx.createOscillator(), g = ctx.createGain(), t = ctx.currentTime + t0; o.type = tipo || 'triangle'; o.frequency.value = f; g.gain.setValueAtTime(vol || 0.12, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur); o.connect(g); g.connect(ctx.destination); o.start(t); o.stop(t + dur); }
+var Som = { dado: function () { for (var i = 0; i < 6; i++) nota(180 + Math.random() * 200, i * 0.07, 0.05, 'square', 0.05); }, vez: function () { nota(520, 0, 0.15); nota(780, 0.12, 0.25); }, carta: function () { nota(330, 0, 0.12); nota(440, 0.09, 0.2); }, bom: function () { [392, 494, 587, 784].forEach(function (f, i) { nota(f, i * 0.14, 0.4); }); }, mau: function () { nota(220, 0, 0.4, 'sawtooth', 0.07); nota(165, 0.3, 0.7, 'sawtooth', 0.07); } };
+document.addEventListener('click', function () { try { ctx = ctx || new (window.AudioContext || window.webkitAudioContext)(); if (ctx.state !== 'running') ctx.resume(); } catch (e) {} }, true);
+
+/* ---------- estado ---------- */
+var g = null, mentes = [], EU = 0, notas = {}, fatos = {}, partida = 0, adiantar = null, pref = { av: +ler('av', 6), n: +ler('n', 4), nivel: +ler('nivel', 2) };
+var escolha = null, alvoLug = null;
+
+/* espera que dá para adiantar tocando na fala */
+function espera(ms) { var p = partida; return new Promise(function (ok, sai) { var t = setTimeout(fim, ms); function fim() { clearTimeout(t); adiantar = null; if (p === partida) ok(); } adiantar = fim; }); }
+function J(i) { return g.jogadores[i]; }
+function nomeDe(i) { return i === EU ? 'Você' : J(i).nome; }
+
+/* ---------- início ---------- */
+function inicio() {
+  partida++; g = null; fechar();
+  app.innerHTML = '<div class="capa"></div><div class="corpo"><div><h1>O Caso da Cidade</h1></div>' +
+    '<p>O dono do jornal foi encontrado sem vida, e os oito vizinhos são suspeitos. Descubra <b>quem foi</b>, <b>com o quê</b> e <b>onde</b> antes dos outros detetives.</p>' +
+    '<div><div class="rot">Quem é você?</div><div class="quem">' + D.SUSPEITOS.map(function (s) { return '<button type="button" data-a="av" data-v="' + s.av + '" aria-pressed="' + (pref.av === s.av) + '">' + av(s.av) + s.nome + '</button>'; }).join('') + '</div></div>' +
+    '<div><div class="rot">Quantos detetives na mesa?</div><div class="lin">' + [3, 4, 5, 6].map(function (n) { return '<button type="button" class="seg" data-a="n" data-v="' + n + '" aria-pressed="' + (pref.n === n) + '">' + n + '</button>'; }).join('') + '</div></div>' +
+    '<div><div class="rot">Dificuldade</div><div class="lin">' + ['Fácil', 'Normal', 'Difícil'].map(function (t, i) { return '<button type="button" class="seg" data-a="nivel" data-v="' + (i + 1) + '" aria-pressed="' + (pref.nivel === i + 1) + '">' + t + '</button>'; }).join('') + '</div></div>' +
+    '<button type="button" class="btn" data-a="comecar">Abrir o caso</button><div class="lin"><button type="button" class="btn sec" data-a="regras">Como jogar</button><button type="button" class="btn sec" data-a="voltar">Cidade Dorme</button></div></div>';
+}
+function regras() {
+  abrir('<div class="cab"><h2>Como jogar</h2><button type="button" class="ic" data-a="fechar" aria-label="Fechar">' + I.x + '</button></div>' +
+    '<p><b>O segredo.</b> Um suspeito, uma arma e um lugar foram separados num envelope. As outras 20 cartas foram distribuídas: se você viu uma carta, ela não está no envelope.</p>' +
+    '<p><b>Sua vez.</b> Jogue os dados e toque no lugar aonde quer ir. Os que brilham dá para alcançar agora; nos outros você chega mais perto. Padaria e clínica, teatro e delegacia são ligados por bueiros, sem dado.</p>' +
+    '<p><b>Palpite.</b> Dentro de um lugar, diga quem foi e com que arma. O lugar é sempre aquele em que você está. O primeiro detetive da ordem que tiver uma dessas cartas mostra uma, só para você.</p>' +
+    '<p><b>Bloco.</b> Ele marca sozinho o que é certeza. O resto é com você: toque nos quadradinhos para anotar, e veja em Palpites quem mostrou carta para quem.</p>' +
+    '<p><b>Acusação.</b> Quando tiver certeza, acuse. Se acertar, vence. Se errar, sai do caso e só continua mostrando cartas.</p>');
+}
+function comecar() {
+  partida++;
+  var outros = D.embaralhar(D.SUSPEITOS.filter(function (s) { return s.av !== pref.av; }), Math.random).slice(0, pref.n - 1);
+  g = D.novo([{ av: pref.av, humano: true }].concat(outros.map(function (s) { return { av: s.av }; })));
+  mentes = g.jogadores.map(function (j, i) { return i === EU ? null : new D.Mente(g, i, pref.nivel); });
+  g.vez = Math.floor(Math.random() * g.jogadores.length);
+  notas = {}; fatos = {};
+  D.IDS.forEach(function (c) { notas[c] = {}; fatos[c] = {}; var minha = J(EU).mao.indexOf(c) >= 0; fatos[c][EU] = minha ? 'tem' : 'nao'; if (minha) donoCerto(c, EU); });
+  escolha = null; alvoLug = null;
+  montar(); dizer(null, 'As cartas foram distribuídas. As suas estão aqui embaixo.');
+  espera(2400).then(turno);
+}
+function donoCerto(c, p) { g.jogadores.forEach(function (j) { fatos[c][j.id] = j.id === p ? 'tem' : 'nao'; }); }
+
+/* ---------- mesa ---------- */
+var Y0 = 440, LARG = 756, ALT = 790;
+function pct(p) { return 'left:' + (p[0] / LARG * 100).toFixed(2) + '%;top:' + ((p[1] - Y0) / ALT * 100).toFixed(2) + '%'; }
+function montar() {
+  var pontos = Object.keys(D.CASAS).filter(function (k) { return !D.ehLugar(k); }).map(function (k) { var c = D.CASAS[k]; return '<ellipse cx="' + c[0] + '" cy="' + (c[1] - Y0) + '" rx="9" ry="6"/>'; }).join('');
+  app.innerHTML = '<div class="topo"><button type="button" class="ic" data-a="sair" aria-label="Sair do caso">' + I.sair + '</button><div class="mesa" id="mesa"></div><button type="button" class="ic" data-a="som" aria-label="Som" id="bsom"></button><button type="button" class="ic" data-a="bloco" aria-label="Bloco de anotações">' + I.bloco + '</button></div>' +
+    '<div id="tab"><img class="fundo" src="assets/mapa_noite.jpg" alt=""><svg class="casas" viewBox="0 0 ' + LARG + ' ' + ALT + '" fill="#fbeed6" fill-opacity=".62" stroke="#0b0a17" stroke-width="2" aria-hidden="true">' + pontos + '</svg>' +
+    D.LUGARES.map(function (l) { var c = D.CASAS[l.id]; return '<button type="button" class="lug" data-a="lugar" data-v="' + l.id + '" style="' + pct([Math.max(48, Math.min(LARG - 84, c[0])), c[1] - 26]) + '"><span>' + svg(ICO[l.id]) + '</span><b>' + l.nome + '</b></button>'; }).join('') +
+    g.jogadores.map(function (j) { return '<div class="peao" id="pe' + j.id + '">' + av(j.av) + '</div>'; }).join('') + '</div>' +
+    '<div class="painel"><button type="button" class="fala" data-a="adiantar" id="fala" aria-live="polite"></button><div class="acoes" id="acoes"></div><div class="mao">' + J(EU).mao.map(function (c) { return carta(c); }).join('') + '</div></div>';
+  pintar();
+}
+/* peões no mesmo ponto ficam lado a lado, embaixo da placa do lugar */
+function lugarPeao(j) {
+  var c = D.CASAS[j.pos], juntos = g.jogadores.filter(function (o) { return o.pos === j.pos; }), k = juntos.indexOf(j), n = juntos.length, dl = D.ehLugar(j.pos) ? 22 : 0;
+  var x = c[0] + (k - (n - 1) / 2) * Math.min(44, 190 / n), meia = Math.min(44, 190 / n) * (n - 1) / 2;
+  x += Math.max(0, 34 + meia - c[0]) - Math.max(0, c[0] + meia - (LARG - 34));
+  return [x, c[1] + dl];
+}
+function pintar() {
+  if (!g || !$('#mesa')) return;
+  $('#mesa').innerHTML = g.jogadores.map(function (j) { return '<button type="button" class="pess' + (g.vez === j.id && !g.fim ? ' vez' : '') + (j.fora ? ' fora' : '') + '" data-a="bloco" aria-label="' + nomeDe(j.id) + ', ' + j.mao.length + ' cartas' + (j.fora ? ', fora do caso' : '') + '">' + av(j.av) + '<i>' + j.mao.length + '</i></button>'; }).join('');
+  $('#bsom').innerHTML = comSom ? I.som : I.mudo;
+  g.jogadores.forEach(function (j) { var e = $('#pe' + j.id), p = lugarPeao(j); e.style.cssText = pct(p); e.classList.toggle('vez', g.vez === j.id); });
+  document.querySelectorAll('.lug').forEach(function (b) { var v = b.dataset.v, d = alvoLug ? D.distancia(J(EU).pos, v) : 0; b.classList.toggle('pode', !!alvoLug && d > 0 && d <= alvoLug); b.classList.toggle('meio', !!alvoLug && d > alvoLug); });
+}
+function dizer(i, h, hum) { $('#fala').innerHTML = (i == null ? '' : av(J(i).av, hum)) + '<div>' + h + '</div>'; }
+function acoes(h) { $('#acoes').innerHTML = h || ''; }
+function botao(a, t, c, off) { return '<button type="button" class="btn ' + (c || '') + '" data-a="' + a + '"' + (off ? ' disabled' : '') + '>' + t + '</button>'; }
+/* espera a pessoa tocar numa das ações; devolve [ação, valor] */
+function pedir() { return new Promise(function (ok) { escolha = ok; }); }
+function responder(a, v) { var f = escolha; if (f) { escolha = null; f([a, v]); } }
+
+async function andar(j, casas) {
+  var p = partida, fim = j.pos;
+  for (var i = 0; i < casas.length; i++) { j.pos = casas[i]; pintar(); await espera(150); if (p !== partida) return; }
+  j.pos = fim; pintar();
+}
+
+/* ---------- a vez de cada um ---------- */
+async function turno() {
+  if (g.fim) return final();
+  var j = J(g.vez); pintar();
+  if (j.id === EU) await minhaVez(j); else await vezDaIA(j);
+  if (!g) return;
+  if (g.fim) return final();
+  D.proximo(g); alvoLug = null; turno();
+}
+
+async function minhaVez(j) {
+  Som.vez(); var jogou = false, palpitou = false;
+  /* 1: andar, usar bueiro, ou palpitar se alguém te trouxe até aqui */
+  while (!jogou) {
+    var tun = D.TUNEL[j.pos], aqui = D.ehLugar(j.pos) && j.puxado;
+    dizer(EU, aqui ? 'Sua vez. Um palpite te trouxe ' + C[j.pos].em + ': dá para palpitar daqui mesmo.' : 'Sua vez, detetive.');
+    acoes('<div class="lin">' + botao('dados', 'Jogar os dados') + (aqui ? botao('palpite', 'Palpitar aqui', 'sec') : tun ? botao('bueiro', 'Bueiro: ' + C[tun].nome, 'sec') : '') + '</div>' + (aqui && tun ? botao('bueiro', 'Bueiro: ' + C[tun].nome, 'sec') : '') + botao('acusar', 'Fazer a acusação', 'mau'));
+    var r = await pedir();
+    if (r[0] === 'acusar') { if (await acusarEu()) return; continue; }
+    if (r[0] === 'bueiro') { D.usarTunel(g, EU); pintar(); jogou = true; }
+    if (r[0] === 'palpite') { jogou = true; if (await palpitarEu()) palpitou = true; else jogou = false; }
+    if (r[0] === 'dados') {
+      var d = D.dados(g), n = d[0] + d[1]; Som.dado();
+      acoes('<div class="dados">' + dado(d[0]) + dado(d[1]) + '</div>'); alvoLug = n; pintar();
+      var perto = D.LUGARES.some(function (l) { var x = D.distancia(j.pos, l.id); return x > 0 && x <= n; });
+      dizer(EU, 'Você tirou <b>' + n + '</b>. ' + (perto ? 'Toque no lugar aonde quer ir.' : 'Nenhum lugar ao alcance: toque em um para chegar mais perto.'));
+      var q; do { q = await pedir(); } while (q[0] !== 'lugar' || q[1] === j.pos);
+      alvoLug = null; acoes(''); await andar(j, D.mover(g, EU, q[1], n)); jogou = true;
+    }
+  }
+  j.puxado = false;
+  /* 2: palpite, se estiver num lugar; depois, acusar ou encerrar */
+  while (true) {
+    var pode = !palpitou && D.ehLugar(j.pos);
+    dizer(EU, pode ? 'Você está ' + C[j.pos].em + '. Qual é o seu palpite?' : palpitou ? 'Anote o que descobriu. Já tem certeza?' : 'Você parou no meio da rua. Na próxima você chega.');
+    acoes((pode ? botao('palpite', 'Dar um palpite') : '') + '<div class="lin">' + botao('acusar', 'Acusar', 'mau') + botao('passar', 'Encerrar a vez', pode ? 'sec' : '') + '</div>');
+    var s = await pedir();
+    if (s[0] === 'passar') { acoes(''); return; }
+    if (s[0] === 'acusar' && await acusarEu()) return;
+    if (s[0] === 'palpite' && await palpitarEu()) palpitou = true;
+  }
+}
+
+async function palpitarEu() {
+  var lug = J(EU).pos, r = await escolherCartas('Seu palpite', 'Foi ' + C[lug].em + '. Quem, e com que arma?', ['s', 'a'], 'Dar o palpite'); if (!r) return false;
+  acoes(''); await palpite(EU, r.s, r.a); return true;
+}
+async function acusarEu() {
+  var r = await escolherCartas('A acusação', 'Se errar, você sai do caso. Escolha as três cartas do envelope.', ['s', 'a', 'l'], 'Acusar', 'mau'); if (!r) return false;
+  acoes(''); await acusacao(EU, r); return true;
+}
+/* folha para escolher cartas; devolve null se fechar */
+function escolherCartas(tit, txt, tipos, rot, cls) {
+  var sel = {}, T = { s: 'Suspeito', a: 'Arma', l: 'Lugar' };
+  abrir('<div class="cab"><h2>' + tit + '</h2><button type="button" class="ic" data-a="fechar" aria-label="Fechar">' + I.x + '</button></div><p>' + txt + '</p>' +
+    tipos.map(function (t) { return '<div><div class="rot">' + T[t] + '</div><div class="g' + (t === 's' ? '' : ' arm') + '">' + D.doTipo(t).map(function (c) { return carta(c, 'data-a="marcar" data-v="' + c + '" aria-pressed="false"' + (eliminada(c) ? ' style="opacity:.45"' : '')); }).join('') + '</div></div>'; }).join('') +
+    '<p style="font-size:14px">As apagadas você já sabe que estão com alguém.</p>' + botao('confirmar', rot, cls, true));
+  return new Promise(function (ok) {
+    folha.onmarca = function (c) { sel[C[c].tipo] = c; folha.querySelectorAll('.carta').forEach(function (e) { e.setAttribute('aria-pressed', sel[C[e.dataset.v].tipo] === e.dataset.v); }); $('[data-a=confirmar]', folha).disabled = !tipos.every(function (t) { return sel[t]; }); };
+    folha.onfim = function (sim) { ok(sim ? sel : null); };
+  });
+}
+function eliminada(c) { return g.jogadores.some(function (j) { return (fatos[c][j.id] || notas[c][j.id]) === 'tem'; }); }
+
+var DIZ = {
+  4: ['Ô meu filho, eu acho que foi {s}, com {a}, {l}.', 'Me contaram na feira: {s}, com {a}, {l}!'], 2: ['Pensando com calma: {s}, com {a}, {l}.', 'A lógica aponta para {s}, com {a}, {l}.'],
+  1: ['Ai, gente! Foi {s}! Com {a}, {l}!', 'Tô tremendo, mas foi {s}, com {a}, {l}!'], 7: ['Aposto meu boné: {s}, com {a}, {l}.', 'Plot twist: {s}, com {a}, {l}.'],
+  5: ['Foi {s}, com {a}, {l}. E quero ver negar.', 'Me expliquem: por que não seria {s}, com {a}, {l}?'], 6: ['Reparem bem: {s}, com {a}, {l}.', 'Os indícios sugerem {s}, com {a}, {l}.'],
+  3: ['Então, tipo, sei lá, {s}? Com {a}, {l}?', 'Peraí, já sei! {s}, com {a}, {l}!'], 8: ['{s}. {a}. {L}.', 'Foi {s}, com {a}, {l}. Quem desmente?']
+};
+function frase(i, s, a, l) { return sorte(DIZ[J(i).av]).replace('{s}', '<b>' + (C[s].nome + (C[s].av === J(EU).av ? ' (você)' : '')) + '</b>').replace('{a}', '<b>' + C[a].com + '</b>').replace('{l}', '<b>' + C[l].em + '</b>').replace('{L}', '<b>' + maius(C[l].em) + '</b>').replace(/^<b>([a-z])|(\. )<b>([a-z])/g, function (m, x, y, z) { return x ? '<b>' + x.toUpperCase() : y + '<b>' + z.toUpperCase(); }); }
+
+async function palpite(de, s, a) {
+  var h = D.palpitar(g, de, s, a), tr = [h.s, h.a, h.l]; pintar();
+  dizer(de, de === EU ? 'Palpite: <b>' + C[s].nome + '</b>, com <b>' + C[a].com + '</b>, <b>' + C[h.l].em + '</b>.' : frase(de, s, a, h.l), de === EU ? '' : 'desconfiado');
+  await espera(de === EU ? 1700 : 3000);
+  for (var k = 0; k < h.passou.length; k++) {
+    var p = h.passou[k]; dizer(p, p === EU ? 'Você não tem nenhuma dessas cartas.' : '<b>' + J(p).nome + '</b> não tem nenhuma dessas cartas.');
+    tr.forEach(function (c) { if (!fatos[c][p]) fatos[c][p] = 'nao'; }); await espera(1150);
+  }
+  if (h.quem == null) { dizer(de, 'Ninguém mostrou nada. <b>Silêncio na mesa...</b>', 'medo'); await espera(2300); }
+  else if (h.quem === EU) {
+    dizer(de, 'Você tem carta desse palpite. Mostre uma, só para ' + J(de).nome + '.');
+    abrir('<h2>Mostrar para ' + J(de).nome + '</h2><p>O palpite foi ' + C[s].nome + ', com ' + C[a].com + ', ' + C[h.l].em + '. Escolha a carta que ' + J(de).nome + ' vai ver.</p><div class="sol">' + h.opcoes.map(function (c) { return carta(c, 'data-a="mostrar" data-v="' + c + '"'); }).join('') + '</div>', true);
+    var r = await pedir(); fechar(); h.carta = r[1]; mentes[de].viu(EU, h.carta); dizer(de, 'Você mostrou <b>' + C[h.carta].nome + '</b>.'); await espera(1300);
+  } else {
+    h.carta = mentes[h.quem].mostrar(g, h);
+    if (de === EU) {
+      donoCerto(h.carta, h.quem); Som.carta(); dizer(h.quem, '<b>' + J(h.quem).nome + '</b> te mostrou uma carta.');
+      abrir('<h2>' + J(h.quem).nome + ' te mostrou</h2><div class="grande">' + carta(h.carta) + '</div><p>Essa carta não está no envelope. Já marquei no seu bloco.</p>' + botao('ok', 'Entendi'), true);
+      await pedir(); fechar();
+    } else { mentes[de].viu(h.quem, h.carta); dizer(h.quem, '<b>' + J(h.quem).nome + '</b> mostrou uma carta para ' + J(de).nome + '. Só ' + J(de).nome + ' viu.'); await espera(2100); }
+  }
+  mentes.forEach(function (m) { if (m) m.observar(h); });
+}
+
+async function acusacao(i, r) {
+  dizer(i, (i === EU ? 'Você acusa' : '<b>' + J(i).nome + '</b> acusa') + ': <b>' + C[r.s].nome + '</b>, com <b>' + C[r.a].com + '</b>, <b>' + C[r.l].em + '</b>!'); await espera(2600);
+  var ok = D.acusar(g, i, r.s, r.a, r.l); if (ok) return;
+  Som.mau(); pintar();
+  if (i !== EU) { dizer(i, '<b>' + J(i).nome + '</b> abriu o envelope... e errou! Está fora do caso.', 'pavor'); await espera(2600); return; }
+  if (g.fim) return;
+  abrir(av(J(EU).av, 'pavor', 'maior') + '<h2>Acusação errada</h2><p>Você viu o envelope e está fora do caso. Os outros continuam a investigação.</p>' + botao('assistir', 'Ver quem resolve') + botao('revelar', 'Mostrar a solução', 'sec'), true);
+  var q = await pedir(); fechar(); if (q[0] === 'revelar') g.fim = { venceu: null, desistiu: true };
+}
+
+async function vezDaIA(j) {
+  var m = mentes[j.id]; acoes('');
+  var sol = m.solucao(); if (sol) return acusacao(j.id, sol);
+  dizer(j.id, 'Vez de <b>' + J(j.id).nome + '</b>.'); await espera(900);
+  if (!(j.puxado && D.ehLugar(j.pos) && g.rnd() < 0.7)) {
+    if (m.querTunel(g)) { var saiu = C[j.pos].nome; D.usarTunel(g, j.id); pintar(); dizer(j.id, '<b>' + j.nome + '</b> entrou no bueiro: ' + saiu + ' → ' + C[j.pos].nome + '.'); await espera(1500); }
+    else { var d = D.dados(g), dest = m.destino(g); Som.dado(); acoes('<div class="dados">' + dado(d[0]) + dado(d[1]) + '</div>'); await espera(800); await andar(j, D.mover(g, j.id, dest, d[0] + d[1])); acoes(''); }
+  }
+  j.puxado = false;
+  if (D.ehLugar(j.pos)) { var p = m.palpite(g); await palpite(j.id, p.s, p.a); }
+  else { dizer(j.id, '<b>' + j.nome + '</b> ainda está a caminho.'); await espera(1000); }
+  sol = m.solucao(); if (sol) await acusacao(j.id, sol);
+}
+
+function final() {
+  var v = g.fim.venceu, e = g.env; pintar(); acoes(botao('comecar', 'Novo caso') + botao('sair', 'Voltar ao início', 'sec'));
+  dizer(v == null ? null : v, v === EU ? 'Caso encerrado. Você resolveu!' : v == null ? 'O caso foi arquivado.' : '<b>' + J(v).nome + '</b> resolveu o caso.');
+  if (v === EU) Som.bom(); else Som.mau();
+  abrir((v == null ? '' : '<video src="assets/preso.mp4" poster="assets/preso_poster.jpg" autoplay muted playsinline></video>') +
+    '<h2>' + (v === EU ? 'Você resolveu o caso!' : v == null ? (g.fim.desistiu ? 'O que tinha no envelope' : 'O culpado escapou') : J(v).nome + ' resolveu primeiro') + '</h2>' +
+    '<div class="sol">' + [e.s, e.a, e.l].map(function (c) { return carta(c); }).join('') + '</div><p>Foi <b>' + C[e.s].nome + '</b>, com <b>' + C[e.a].com + '</b>, <b>' + C[e.l].em + '</b>.' + (C[e.s].av === J(EU).av ? ' Sim, era você.' : '') + '</p>' + botao('comecar', 'Novo caso') + botao('bloco', 'Conferir meu bloco', 'sec') + botao('sair', 'Voltar ao início', 'sec'), true);
+}
+
+/* ---------- bloco de anotações ---------- */
+var aba = 'bloco', SINAL = { tem: '✓', nao: '✕', tal: '?' }, FALA = { tem: 'tem', nao: 'não tem', tal: 'talvez', '': 'vazio' };
+function bloco() {
+  var h = '<div class="cab"><h2>Bloco</h2><button type="button" class="ic" data-a="fechar" aria-label="Fechar">' + I.x + '</button></div><div class="lin"><button type="button" class="seg" data-a="aba" data-v="bloco" aria-pressed="' + (aba === 'bloco') + '">Cartas</button><button type="button" class="seg" data-a="aba" data-v="hist" aria-pressed="' + (aba === 'hist') + '">Palpites</button></div>';
+  if (aba === 'hist') h += '<div class="hist">' + (g.hist.length ? g.hist.slice().reverse().map(function (x) {
+    return '<div><b>' + nomeDe(x.de) + '</b>: ' + C[x.s].nome + ', ' + C[x.a].nome + ', ' + C[x.l].nome + '<br><span style="color:var(--muted)">' + (x.passou.length ? 'Sem carta: ' + x.passou.map(nomeDe).join(', ') + '. ' : '') + (x.quem == null ? 'Ninguém mostrou.' : (x.quem === EU ? 'Você mostrou' : J(x.quem).nome + ' mostrou') + (x.carta && (x.quem === EU || x.de === EU) ? ' <b>' + C[x.carta].nome + '</b>.' : ' uma carta.')) + '</span></div>';
+  }).join('') : '<p>Nenhum palpite ainda.</p>') + '</div>';
+  else h += '<p style="font-size:14px">Fundo claro é certeza. Toque nos outros para anotar: ✓ tem, ✕ não tem, ? talvez.</p><table class="bloco"><thead><tr><th></th>' + g.jogadores.map(function (j) { return '<th>' + av(j.av) + (j.id === EU ? 'Você' : j.nome.split(' ').pop()) + '</th>'; }).join('') + '</tr></thead><tbody>' +
+    [['s', 'Suspeitos'], ['a', 'Armas'], ['l', 'Lugares']].map(function (t) {
+      return '<tr class="secao"><td colspan="' + (g.jogadores.length + 1) + '">' + t[1] + '</td></tr>' + D.doTipo(t[0]).map(function (c) {
+        return '<tr class="' + (eliminada(c) ? 'fora' : '') + '"><td>' + C[c].nome + '</td>' + g.jogadores.map(function (j) { var f = fatos[c][j.id], v = f || notas[c][j.id] || ''; return '<td><button type="button" class="' + v + (f ? ' fato' : '') + '" data-a="nota" data-v="' + c + '|' + j.id + '" aria-label="' + C[c].nome + ', ' + nomeDe(j.id) + ': ' + FALA[v] + '"' + (f ? ' disabled' : '') + '>' + (SINAL[v] || '') + '</button></td>'; }).join('') + '</tr>';
+      }).join('');
+    }).join('') + '</tbody></table>';
+  var c = folha.firstElementChild, y = folha.hidden ? 0 : c.scrollTop; abrir(h); c.scrollTop = y;
+}
+
+/* ---------- folha (janela) ---------- */
+function abrir(h, meio) { folha.className = meio ? 'meio' : ''; folha.firstElementChild.innerHTML = h; folha.hidden = false; folha.firstElementChild.scrollTop = 0; }
+function fechar() { folha.hidden = true; folha.firstElementChild.innerHTML = ''; }
+function largar(sim) { var f = folha.onfim; folha.onfim = null; fechar(); if (f) f(sim); }
+
+document.addEventListener('click', function (e) {
+  if (e.target === folha && folha.className !== 'meio') { largar(false); return; }
+  var b = e.target.closest('[data-a]'); if (!b || b.disabled) return; var a = b.dataset.a, v = b.dataset.v;
+  if (a === 'av' || a === 'n' || a === 'nivel') { pref[a] = +v; gravar(a, v); document.querySelectorAll('[data-a=' + a + ']').forEach(function (x) { x.setAttribute('aria-pressed', x.dataset.v === v); }); return; }
+  if (a === 'comecar') { fechar(); window.scrollTo(0, 0); comecar(); return; }
+  if (a === 'regras') return regras();
+  if (a === 'voltar') { location.href = './'; return; }
+  if (a === 'sair') {
+    if (!g || g.fim) return inicio();
+    if (folha.hidden) abrir('<h2>Sair do caso?</h2><p>A partida vai ser perdida.</p>' + botao('fechar', 'Continuar jogando') + botao('desistir', 'Sair', 'sec'), true); return;
+  }
+  if (a === 'desistir') return inicio();
+  if (a === 'som') { comSom = !comSom; gravar('som', comSom ? '1' : '0'); pintar(); return; }
+  if (a === 'fechar') return largar(false);
+  if (a === 'bloco') { if (!folha.hidden && !(g && g.fim)) return; return bloco(); }
+  if (a === 'aba') { aba = v; return bloco(); }
+  if (a === 'nota') { var q = v.split('|'), n = notas[q[0]], at = n[q[1]] || ''; n[q[1]] = { '': 'nao', nao: 'tem', tem: 'tal', tal: '' }[at]; return bloco(); }
+  if (a === 'marcar') return folha.onmarca(v);
+  if (a === 'confirmar') return largar(true);
+  if (a === 'adiantar') { if (adiantar) adiantar(); return; }
+  responder(a, v);
+});
+document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !folha.hidden && folha.className !== 'meio') largar(false); });
+inicio();
+})();

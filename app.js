@@ -556,6 +556,7 @@ app.addEventListener('click', function (e) {
   if (b.dataset.act === 'regras') { abrirRegras(); return; }
   if (b.dataset.act === 'rpAbrir') { S.rpAberto = !S.rpAberto; render(false); return; }
   if (b.dataset.act === 'instalar') { instalar(); return; }
+  if (b.dataset.act === 'detetive') { location.href = 'detetive.html'; return; }
   if (b.dataset.act === 'testarVoz') {
     var sm = b.querySelector('small'), tit = b.querySelector('b'), ic = b.querySelector('.rpcheck');
     var parado = function (m) { b.removeAttribute('data-tocando'); tit.textContent = 'Testar a narração'; ic.textContent = '▶'; if (m) sm.textContent = m; };
@@ -597,7 +598,7 @@ var TELAS = {
       '<div class="linha" style="align-items:flex-end"><label class="campo" style="flex:1"><span class="rotulo">Código da sala</span><input type="text" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" data-campo="codigo" value="' + esc(S.codigo) + '" placeholder="Ex.: LUA7" class="codigo"></label>' +
       '<button type="button" class="btn sec" data-act="entrarSala" style="width:auto;min-height:56px;padding:0 22px">Entrar</button></div>' +
       '<div class="ou"><span>sem internet ou sem amigos</span></div>' +
-      btn('solo', 'Jogar sozinho contra a IA', 'sec') + btn('jogarLocal', 'Um celular só, passando de mão em mão', 'sec') + btn('entrarTV', 'Usar esta tela como TV (telão)', 'sec') +
+      btn('solo', 'Jogar sozinho contra a IA', 'sec') + btn('detetive', 'Modo detetive: O Caso da Cidade', 'sec') + btn('jogarLocal', 'Um celular só, passando de mão em mão', 'sec') + btn('entrarTV', 'Usar esta tela como TV (telão)', 'sec') +
       (instalado() ? '' : btn('instalar', 'Instalar o jogo no celular', 'sec')) +
       '<p style="text-align:center"><a href="privacidade.html" style="color:#c9c3ea;font-size:13px">Política de privacidade</a></p></div>'];
   },
