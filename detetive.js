@@ -25,23 +25,21 @@ var I = {
   bloco: svg('<path d="M6 3h12v18H6zM9 8h6M9 12h6M9 16h3"/>'), sair: svg('<path d="M15 5l-7 7 7 7"/>'),
   som: svg('<path d="M4 9v6h4l5 4V5L8 9zM16.500 9c1.500 2 1.500 4 0 6"/>'), mudo: svg('<path d="M4 9v6h4l5 4V5L8 9zM16 9l5 6M21 9l-5 6"/>'), x: svg('<path d="M6 6l12 12M18 6L6 18"/>')
 };
-/* armas: luz de um lado, sombra do outro, contorno grosso */
-function art(d) { return '<svg class="arma" viewBox="0 0 64 64" stroke="#0b0a17" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">' + d + '</svg>'; }
-var ARTE = {
-  faca: '<g transform="rotate(42 32 32)"><path d="M32 2l8 13-1 25H25l-1-23z" fill="#8fa3c4"/><path d="M32 2v38h-7l-1-23z" fill="#f1f5fd"/><path d="M29 16v18" stroke="#c3cfe4" stroke-width="2"/><path d="M19 39h26l-3 6H22z" fill="#ffc22e"/><path d="M26 45h12l-1 14-5 4-5-4z" fill="#7d211f"/><path d="M26 45h6v18l-5-4z" fill="#c43a35"/><path d="M27 50h10M27 55h10" stroke-width="2"/></g>',
-  corda: '<ellipse cx="32" cy="42" rx="25" ry="14" fill="#8a5a2b"/><ellipse cx="32" cy="35" rx="25" ry="14" fill="#b97d3f"/><ellipse cx="32" cy="28" rx="25" ry="14" fill="#e2ab63"/><ellipse cx="32" cy="27" rx="13" ry="6.5" fill="#5c3818"/><path d="M12 22l5 6M20 17l4 6M30 14l1 7M41 15l-2 6M50 19l-5 5M55 26l-7 2M11 32l7 1M17 38l5-4M27 41l2-6M38 41l-2-6M48 37l-5-4" stroke-width="2"/><path d="M52 44c8 4 6 12-2 14" fill="none" stroke-width="8"/><path d="M52 44c8 4 6 12-2 14" fill="none" stroke="#e2ab63" stroke-width="3.5"/>',
-  veneno: '<path d="M25 8h14v13l12 12v20l-6 7H19l-6-7V33l12-12z" fill="#1f6b45"/><path d="M25 8h7v52H19l-6-7V33l12-12z" fill="#3fae6a"/><path d="M16 38h32v14l-5 5H21l-5-5z" fill="#8dff8a" stroke="none"/><path d="M16 38c5-4 10 4 16 0s11 4 16 0" fill="none" stroke="#d9ffd0" stroke-width="2.5"/><path d="M23 3h18v7H23z" fill="#a86a35"/><path d="M32 36c-6 0-9 4-9 8 0 3 2 5 4 6v4h10v-4c2-1 4-3 4-6 0-4-3-8-9-8z" fill="#fbeed6"/><circle cx="28.5" cy="44.5" r="2.2" fill="#0b0a17"/><circle cx="35.5" cy="44.5" r="2.2" fill="#0b0a17"/><g class="bolha" fill="#8dff8a" stroke-width="1.8"><circle cx="47" cy="22" r="3.2"/><circle cx="54" cy="13" r="2.2"/><circle cx="16" cy="17" r="2.6"/></g>',
-  martelo: '<g transform="rotate(-38 32 34)"><path d="M28 24h9v37h-9z" fill="#8a5a2b"/><path d="M28 24h4.5v37H28z" fill="#d1924e"/><path d="M27.5 46h10M27.5 51h10M27.5 56h10" stroke-width="2"/><path d="M14 8h26l4 4v12l-4 4H14z" fill="#59647f"/><path d="M14 8h26l4 4v5H14z" fill="#b9c5de"/><path d="M7 6h8v24H7z" fill="#8290b0"/><path d="M44 12l14 2c2 6-1 10-5 13l-9-3z" fill="#8290b0"/></g>',
-  tesoura: '<g class="l1"><path d="M33 34L45 4l5 3-10 32z" fill="#8fa3c4"/><ellipse cx="22" cy="51" rx="9" ry="8" fill="none" stroke-width="8"/><ellipse cx="22" cy="51" rx="9" ry="8" fill="none" stroke="#e0353d" stroke-width="3.5"/><path d="M28 45l7-12 4 3-6 11z" fill="#8290b0"/></g><g class="l2"><path d="M31 34L19 4l-5 3 10 32z" fill="#f1f5fd"/><path d="M31 34L19 4l-1 20z" fill="#b9c5de"/><ellipse cx="42" cy="51" rx="9" ry="8" fill="none" stroke-width="8"/><ellipse cx="42" cy="51" rx="9" ry="8" fill="none" stroke="#e0353d" stroke-width="3.5"/><path d="M36 45l-7-12-4 3 6 11z" fill="#b9c5de"/></g><circle cx="32" cy="35" r="3" fill="#ffc22e"/>',
-  taco: '<g transform="rotate(40 32 32)"><path d="M25 8c0-7 14-7 14 0l-3 34h-8z" fill="#a4672f"/><path d="M25 8c0-4 3-5.5 7-5.5V42h-4z" fill="#e6b06d"/><path d="M28 42h8v17h-8z" fill="#2c2653"/><path d="M28 46l8 3M28 51l8 3" stroke="#7a55c7" stroke-width="2"/><path d="M26 58h12v5H26z" fill="#e0353d"/><path d="M29 12v14" stroke="#fbd9a6" stroke-width="2"/></g>'
-};
+var BOLHAS = '<svg class="bolha" viewBox="0 0 64 64" fill="#6fe86a" stroke="#0b0a17" stroke-width="1.8" aria-hidden="true"><circle cx="50" cy="22" r="3.4"/><circle cx="56" cy="12" r="2.4"/><circle cx="11" cy="17" r="2.8"/></svg>';
+function arma(id) { return '<img class="arma" src="assets/arma_' + id + '.webp" alt="">' + (id === 'veneno' ? BOLHAS : ''); }
+var ENV = '<img src="assets/envelope.webp" alt="">';
+/* envelope em camadas: fundo, cartas, frente, aba e as duas metades do lacre. cls: guarda, tensao ou abre */
+function envelope(cls, cartas) {
+  function c(n) { return '<img class="' + n + '" src="assets/env_' + n + '.webp" alt="">'; }
+  return '<div class="env ' + cls + '">' + c('dentro') + (cartas || '') + c('frente') + '<div class="tampa">' + c('aba') + c('verso') + '</div>' + c('lacre1') + c('lacre2') + '</div>';
+}
 /* lugares: o próprio prédio, recortado do mapa */
 var VISTA = { d1: [80, 640], d2: [190, 610], d3: [312, 545], d5: [485, 575], d7: [680, 670], p: [378, 795], cli: [628, 985], d8: [495, 1040], pol: [272, 1055] };
 function vista(id) { var v = VISTA[id], w = 168, h = 140, x = Math.max(0, Math.min(756 - w, v[0] - w / 2)), y = v[1] - h / 2; return 'background-image:url(assets/mapa_noite.jpg);background-size:' + (75600 / w).toFixed(0) + '% auto;background-position:' + (x / (756 - w) * 100).toFixed(1) + '% ' + (y / (1344 - h) * 100).toFixed(1) + '%'; }
 function av(n, hum, cls) { return '<img class="av ' + (cls || '') + '" src="assets/avatar_' + n + (hum ? '_' + hum : '') + '.jpg" alt="">'; }
 function carta(id, at) {
   var c = C[id], tag = at ? 'button' : 'span';
-  return '<' + tag + (at ? ' type="button" ' + at : '') + ' class="carta ' + c.tipo + ' k-' + id + '">' + (c.tipo === 's' ? '<img src="assets/avatar_' + c.av + '.jpg" alt="">' : c.tipo === 'a' ? '<div>' + art(ARTE[id]) + '</div>' : '<div style="' + vista(id) + '"></div>') + '<b' + (c.nome.length > 9 ? ' class="lg"' : '') + '>' + c.nome + '</b></' + tag + '>';
+  return '<' + tag + (at ? ' type="button" ' + at : '') + ' class="carta ' + c.tipo + ' k-' + id + '">' + (c.tipo === 's' ? '<img src="assets/avatar_' + c.av + '.jpg" alt="">' : c.tipo === 'a' ? '<div>' + arma(id) + '</div>' : '<div style="' + vista(id) + '"></div>') + '<b' + (c.nome.length > 9 ? ' class="lg"' : '') + '>' + c.nome + '</b></' + tag + '>';
 }
 function dado(n) { var p = { 1: [[2, 2]], 2: [[1, 1], [3, 3]], 3: [[1, 1], [2, 2], [3, 3]], 4: [[1, 1], [3, 1], [1, 3], [3, 3]], 5: [[1, 1], [3, 1], [2, 2], [1, 3], [3, 3]], 6: [[1, 1], [3, 1], [1, 2], [3, 2], [1, 3], [3, 3]] }[n]; return '<svg class="dado" viewBox="0 0 4 4" role="img" aria-label="' + n + '">' + p.map(function (q) { return '<circle cx="' + q[0] + '" cy="' + q[1] + '" r=".4"/>'; }).join('') + '</svg>'; }
 
@@ -63,7 +61,7 @@ function nomeDe(i) { return i === EU ? 'Você' : J(i).nome; }
 /* ---------- início ---------- */
 function inicio() {
   partida++; g = null; fechar();
-  app.innerHTML = '<div class="capa"></div><div class="corpo"><div><h1>O Caso da Cidade</h1></div>' +
+  app.innerHTML = '<div class="capa">' + ENV + '</div><div class="corpo"><div><h1>O Caso da Cidade</h1></div>' +
     '<p>O dono do jornal foi encontrado sem vida, e os oito vizinhos são suspeitos. Descubra <b>quem foi</b>, <b>com o quê</b> e <b>onde</b> antes dos outros detetives.</p>' +
     '<div><div class="rot">Quem é você?</div><div class="quem">' + D.SUSPEITOS.map(function (s) { return '<button type="button" data-a="av" data-v="' + s.av + '" aria-pressed="' + (pref.av === s.av) + '">' + av(s.av) + s.nome + '</button>'; }).join('') + '</div></div>' +
     '<div><div class="rot">Quantos detetives na mesa?</div><div class="lin">' + [3, 4, 5, 6].map(function (n) { return '<button type="button" class="seg" data-a="n" data-v="' + n + '" aria-pressed="' + (pref.n === n) + '">' + n + '</button>'; }).join('') + '</div></div>' +
@@ -87,8 +85,9 @@ function comecar() {
   notas = {}; fatos = {};
   D.IDS.forEach(function (c) { notas[c] = {}; fatos[c] = {}; var minha = J(EU).mao.indexOf(c) >= 0; fatos[c][EU] = minha ? 'tem' : 'nao'; if (minha) donoCerto(c, EU); });
   escolha = null; alvoLug = null;
-  montar(); dizer(null, 'As cartas foram distribuídas. As suas estão aqui embaixo.');
-  espera(2400).then(turno);
+  montar(); dizer(null, 'O segredo está no envelope. As suas cartas estão aqui embaixo.');
+  var v = '<i></i>'; $('#cena').innerHTML = envelope('guarda', v + v + v); [500, 800, 1100].forEach(function (t) { setTimeout(Som.carta, t); });
+  espera(3300).then(function () { $('#cena').innerHTML = ''; turno(); });
 }
 function donoCerto(c, p) { g.jogadores.forEach(function (j) { fatos[c][j.id] = j.id === p ? 'tem' : 'nao'; }); }
 
@@ -267,8 +266,9 @@ async function palpite(de, s, a) {
 }
 
 async function acusacao(i, r) {
-  dizer(i, (i === EU ? 'Você acusa' : '<b>' + J(i).nome + '</b> acusa') + ': <b>' + C[r.s].nome + '</b>, com <b>' + C[r.a].com + '</b>, <b>' + C[r.l].em + '</b>!'); await espera(2600);
+  dizer(i, (i === EU ? 'Você acusa' : '<b>' + J(i).nome + '</b> acusa') + ': <b>' + C[r.s].nome + '</b>, com <b>' + C[r.a].com + '</b>, <b>' + C[r.l].em + '</b>!'); cam(1); $('#cena').innerHTML = envelope('tensao'); await espera(2600);
   var ok = D.acusar(g, i, r.s, r.a, r.l); if (ok) return;
+  $('#cena').innerHTML = '';
   reanimar($('#tab'), 'treme'); vibra([80, 50, 120]);
   Som.mau(); pintar();
   if (i !== EU) { dizer(i, '<b>' + J(i).nome + '</b> abriu o envelope... e errou! Está fora do caso.', 'pavor'); await espera(2600); return; }
@@ -291,8 +291,15 @@ async function vezDaIA(j) {
   sol = m.solucao(); if (sol) await acusacao(j.id, sol);
 }
 
-function final() {
-  var v = g.fim.venceu, e = g.env; pintar(); acoes(botao('comecar', 'Novo caso') + botao('sair', 'Voltar ao início', 'sec'));
+async function final() {
+  var v = g.fim.venceu, e = g.env, tres = [e.s, e.a, e.l]; pintar(); cam(1); acoes('');
+  dizer(v == null ? null : v, 'O envelope vai ser aberto...');
+  $('#cena').innerHTML = envelope('abre', tres.map(function (c) { return carta(c); }).join(''));
+  await espera(450); vibra([30, 40, 60]); Som.arma('martelo'); await espera(1050);
+  Som.carta(); dizer(null, 'Quem? <b>' + C[e.s].nome + '</b>...'); await espera(900);
+  Som.arma(e.a); dizer(null, 'Com o quê? <b>' + C[e.a].nome + '</b>...'); await espera(900);
+  Som.carta(); dizer(null, 'Onde? <b>' + C[e.l].nome + '</b>.'); await espera(1900);
+  $('#cena').innerHTML = ''; acoes(botao('comecar', 'Novo caso') + botao('sair', 'Voltar ao início', 'sec'));
   dizer(v == null ? null : v, v === EU ? 'Caso encerrado. Você resolveu!' : v == null ? 'O caso foi arquivado.' : '<b>' + J(v).nome + '</b> resolveu o caso.');
   if (v === EU) Som.bom(); else Som.mau();
   abrir((v == null ? '' : '<video src="assets/preso.mp4" poster="assets/preso_poster.jpg" autoplay muted playsinline></video>') +
