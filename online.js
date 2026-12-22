@@ -113,7 +113,7 @@ var ultimoSalvo = 0, salvarT = null, salvoMarca = '';
 window.addEventListener('pagehide', function () { ultimoSalvo = 0; salvarSessao(); });
 document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') { ultimoSalvo = 0; salvarSessao(); } });
 function salvarSessao() {
-  if (!G || !G.rede || S.modo !== 'host') return;
+  if (!G || !G.rede || !S.souHost) return;
   var agora = Date.now(), marca = G.fase + '|' + G.tela + '|' + (G.g ? G.g.noite + ':' + G.g.dia : '');
   if (marca === salvoMarca && agora - ultimoSalvo < 1000) { clearTimeout(salvarT); salvarT = setTimeout(salvarSessao, 1100); return; }
   ultimoSalvo = agora; salvoMarca = marca;
@@ -138,9 +138,9 @@ function retomarHost() {
       else if (s.mem) s.mem.agendado = {};
     });
     if (G.tela === 'debate' || G.tela === 'defesa') G.inicio = Date.now() - Math.max(0, (G.total - (G.resta0 || G.total)) * 1000);
-    S.modo = 'host'; S.souHost = true; S.rede = true; S.chat = []; S.erro = ''; S.chave = '';
+    S.modo = G.tvHost ? 'tv' : 'host'; if (G.tvHost) S.me = -1; S.souHost = true; S.semHost = false; S.rede = true; S.chat = []; S.erro = ''; S.chave = '';
     abrirComoHost(x.codigo, x.ultimo);
-    chatSistema('cidade', G.slots[0].nome + ' voltou. A partida continua.');
+    chatSistema('cidade', (G.tvHost ? 'A TV' : G.slots[0].nome) + ' voltou. A partida continua.');
     acordar(); transmitir(); renderChat();
   }, function () { falha('O servidor de salas não respondeu. Tente de novo em instantes.'); });
 }
@@ -178,6 +178,19 @@ function criarSala(tent) {
   }, function () { falha('O servidor de salas não respondeu. Verifique a internet e tente de novo.'); });
 }
 
+/* cria a sala na própria TV (ou no computador): ela só mostra a cidade, e os celulares jogam */
+function criarSalaTV(tent) {
+  tent = tent || 0; var codigo = gerarCodigo();
+  S.tela = 'conectando'; S.conectandoMsg = 'Criando a sala...'; CD.render(true);
+  post({ acao: 'criar', sala: codigo }).then(function (r) {
+    if (!r.ok) { if (tent < 4) criarSalaTV(tent + 1); else falha('Não foi possível criar a sala. Tente de novo.'); return; }
+    G = novoG(true); G.codigo = codigo; G.tvHost = true;
+    S.modo = 'tv'; S.me = -1; S.souHost = true; S.semHost = false; S.rede = true; S.chat = []; S.erro = ''; S.chave = '';
+    abrirComoHost(codigo, r.ultimo);
+    acordar(); try { CD.Som.init(); } catch (e) {} transmitir(); renderChat();
+  }, function () { falha('O servidor de salas não respondeu. Verifique a internet e tente de novo.'); });
+}
+
 /* ---------- jogador ---------- */
 var pulso = null;
 function entrarTV() {
@@ -212,7 +225,7 @@ function entrarSala() {
       var semHost = !ok || (idade != null && idade > 25);
       if (semHost !== !!S.semHost) { S.semHost = semHost; avisoConexao(); }
     });
-    var entrar = function () { Canal.enviar('host', { t: 'entrar', nome: S.nomeOnline, token: S.token, av: S.meuAv }); };
+    var entrar = Rede.entrar = function () { Canal.enviar('host', { t: 'entrar', nome: S.nomeOnline, token: S.token, av: S.meuAv }); };
     Rede.conn = { send: function (d) { Canal.enviar('host', d); }, close: function () {} };
     entrar();
     clearInterval(batida); batida = setInterval(entrar, 8000);
@@ -225,7 +238,7 @@ function entrarSala() {
 function avisoConexao() {
   var el = document.getElementById('avisoRede');
   var txt = (S.modo === 'cliente' || S.modo === 'tv') && S.semHost ? 'Sem sinal do anfitrião. A partida continua quando ele voltar.'
-    : S.modo === 'host' && S.hostSemRede ? 'Sem internet. Os outros jogadores estão esperando você voltar.' : '';
+    : S.souHost && S.hostSemRede ? 'Sem internet. Os outros jogadores estão esperando você voltar.' : '';
   if (!el) { el = document.createElement('div'); el.id = 'avisoRede'; el.setAttribute('role', 'status'); document.body.appendChild(el); }
   el.textContent = txt; el.hidden = !txt;
 }
@@ -234,6 +247,7 @@ function clienteMsg(d) {
   if (!d || typeof d !== 'object') return;
   if (d.t === 'view') aplicarView(d.v);
   else if (d.t === 'msg') receberMsg(d.m);
+  else if (d.t === 'quem') { if (S.modo === 'cliente' && Rede.entrar) Rede.entrar(); }
   else if (d.t === 'chatfull') { S.chat = Array.isArray(d.lista) ? d.lista : []; renderChat(); }
   else if (d.t === 'erro') { u.gravarLS('sessao_cli', ''); falha(String(d.msg || 'A sala recusou a entrada.')); }
 }
@@ -271,8 +285,11 @@ function slotDaConn(conn) { for (var i = 0; i < G.slots.length; i++) if (G.slots
 function hostMsg(conn, d) {
   if (!G || !d || typeof d !== 'object') return;
   if (d.t === 'tv') { tvEntrar(conn); return; }
+  if (d.t === 'entra' && d.jogo === 'detetive') { negar(conn, 'Essa sala é do Cidade Dorme. Volte e escolha esse jogo.'); return; }
   if (d.t === 'entrar') { hostEntrar(conn, d); return; }
-  var pid = slotDaConn(conn); if (pid < 0) return;
+  var pid = slotDaConn(conn);
+  /* a sala acabou de ser reaberta e ainda não sabe quem é este celular: guarda o pedido e pergunta */
+  if (pid < 0) { if (d.t === 'acao' || d.t === 'chat' || d.t === 'cochicho') { conn.pend = (conn.pend || []).concat([d]).slice(-6); try { conn.send({ t: 'quem' }); } catch (e) {} } return; }
   if (d.t === 'acao') hostAcao(pid, String(d.act || ''), d.v, d.sel);
   else if (d.t === 'chat') chatEnviar(pid, String(d.canal || ''), String(d.texto || ''));
   else if (d.t === 'cochicho') cochichar(pid, Number(d.para), String(d.texto || ''));
@@ -288,7 +305,7 @@ function hostEntrar(conn, d) {
       var volta = !s.online;
       s.conn = conn; s.online = true; s.voz = false; s.chatSig = '';
       if (volta && G.fase !== 'lobby') chatSistema('cidade', s.nome + ' voltou.');
-      transmitir(); return;
+      transmitir(); var pd = conn.pend; conn.pend = null; if (pd) pd.forEach(function (x) { hostMsg(conn, x); }); return;
     }
   }
   if (G.fase !== 'lobby') { negar(conn, 'A partida já começou. Espere a próxima rodada.'); return; }
@@ -309,7 +326,11 @@ function hostCaiu(conn) {
   else chatSistema('cidade', s.nome + ' perdeu a conexão.');
   transmitir();
 }
-function ultimoBot() { for (var i = G.slots.length - 1; i > 0; i--) if (G.slots[i].bot) return i; return -1; }
+/* sala criada na TV: a TV guarda a partida e o primeiro celular conectado comanda */
+function lider() { for (var i = 0; i < G.slots.length; i++) { var s = G.slots[i]; if (!s.bot && (s.local || s.online)) return i; } return -1; }
+function dono() { return G.tvHost ? lider() : 0; }
+function nomeDono() { var i = dono(); return G.slots[i] ? G.slots[i].nome : 'A TV'; }
+function ultimoBot() { for (var i = G.slots.length - 1; i >= (G.tvHost ? 0 : 1); i--) if (G.slots[i].bot) return i; return -1; }
 function adicionarBot() {
   var usados = G.slots.map(function (s) { return s.nome; });
   var lista = (CD.IA && CD.IA.PERSONAGENS) || [{ nome: 'Agente' }];
@@ -344,6 +365,7 @@ function transmitir() {
     else if (s.conn && s.online) { try { s.conn.send({ t: 'view', v: v }); } catch (e) {} }
   }
   var tvs = Object.keys(TVS);
+  if (G.tvHost) aplicarView(viewTV());
   if (tvs.length) { var vt = viewTV(); tvs.forEach(function (k) { try { TVS[k].send({ t: 'view', v: vt }); } catch (e) {} }); }
   if (CD.IA) CD.IA.tick(api);
 }
@@ -426,7 +448,7 @@ function viewFor(pid) {
     seq: G.seq, me: pid, tela: tela, fase: G.fase, aguardeMsg: msg, esperando: pend,
     offlinePend: pend.filter(function (i) { var s = G.slots[i]; return s && !s.bot && !s.local && !s.online; }).length,
     chave: [tela, msg, g ? g.noite : 0, g ? g.dia : 0, G.rev ? G.rev.id + ':' + (G.rev.vinganca ? 1 : 0) + ':' + G.rev.origem : '', G.tela === 'ultimas' && G.ultimas ? G.ultimas.id + (G.ultimas.texto != null ? 'r' : '') : '', G.fase === 'noite' && me && me.papel === 'vilao' ? 'c' + (G.conflito || 0) : ''].join('|'),
-    codigo: G.codigo, rede: G.rede, hostNome: G.slots[0].nome,
+    codigo: G.codigo, rede: G.rede, hostNome: G.tvHost ? nomeDono() : G.slots[0].nome, liderI: G.tvHost ? lider() : 0, lider: !!G.tvHost && pid >= 0 && pid === lider(),
     avs: G.slots.map(function (s) { return s.rosto; }),
     lobby: G.slots.map(function (s) { return { nome: s.nome, online: !!(s.bot || s.local || s.online), bot: !!s.bot }; }),
     nA: G.nA, minutos: G.minutos, vingador: G.vingador, eventos: G.eventos, regras: u.REGRAS_PARTIDA.map(function (x) { return G[x[0]] !== false; }),
@@ -562,14 +584,14 @@ function pularOffline() {
 
 function hostAcao(pid, act, v, sel) {
   if (!G) return;
-  if (SO_HOST[act] && pid !== 0) return;
+  if (pid < 0 ? !G.tvHost || !SO_HOST[act] : SO_HOST[act] && pid !== dono()) return;
   var g = G.g, ok = true, num = sel == null || sel === 'nenhum' ? null : Number(sel);
   switch (act) {
     case 'nA': if (G.fase === 'lobby') G.nA = Number(v) === 2 && G.slots.length >= 8 ? 2 : 1; break;
     case 'min': if (G.fase === 'lobby') G.minutos = [1, 2, 3, 4, 5].indexOf(Number(v)) >= 0 ? Number(v) : 3; break;
     case 'tog': if (G.fase === 'lobby' && u.REGRAS_PARTIDA.some(function (x) { return x[0] === v; })) { G[v] = G[v] === false; u.salvarRegras(G); } break;
     case 'addBot': if (G.fase === 'lobby' && G.slots.length < MAX) adicionarBot(); break;
-    case 'rmBot': if (G.fase === 'lobby') { var b = ultimoBot(); if (b > 0) G.slots.splice(b, 1); } break;
+    case 'rmBot': if (G.fase === 'lobby') { var b = ultimoBot(); if (b >= 0) G.slots.splice(b, 1); } break;
     case 'comecar': if (G.fase === 'lobby' && G.slots.length >= MIN) comecarJogo(); else ok = false; break;
     case 'denovo': if (G.tela === 'fim') comecarJogo(); break;
     case 'trocar':
@@ -765,7 +787,7 @@ function mesaView() {
     reac: m.reac.filter(function (x) { return agora - x.t < 6000; }), fant: m.fant || {}, fantUsou: m.fantUsou || {} };
 }
 setInterval(function () {
-  if (!G || S.modo !== 'host' || !G.mesa || G.tela !== 'debate' || !G.mesa.fala) return;
+  if (!G || !S.souHost || !G.mesa || G.tela !== 'debate' || !G.mesa.fala) return;
   if (Date.now() >= G.mesa.fala.ate) { proximaFala(); transmitir(); }
 }, 500);
 function cochichar(pid, para, texto) {
@@ -791,6 +813,7 @@ function chatEnviar(pid, canal, texto, sistema, origem) {
   if (m.bot) m.origem = origem === 'ia' ? 'ia' : 'robo';
   G.chat.push(m); if (G.chat.length > 300) G.chat.shift();
   G.slots.forEach(function (sl, i) { if (!sl.bot && canaisVisiveis(i).indexOf(canal) >= 0) enviarPara(i, { t: 'msg', m: m }); });
+  if (canal === 'cidade' && G.tvHost) clienteMsg({ t: 'msg', m: m });
   if (canal === 'cidade') Object.keys(TVS).forEach(function (k) { try { TVS[k].send({ t: 'msg', m: m }); } catch (e) {} });
   if (CD.IA) CD.IA.aoChat(m, api);
 }
@@ -814,7 +837,7 @@ var ATUALIZA = { lobby: 1, aguarde: 1, espera: 1, acao: 1, voto: 1, juri: 1, vin
 function aplicarView(v) {
   var mudou = v.chave !== S.chave || v.tela !== S.tela;
   var vira = !mudou && v.tela === 'revelacao' && v.virada && !S.virada;
-  S.me = v.me; S.avs = v.avs; S.codigo = v.codigo || S.codigo; S.hostNome = v.hostNome; S.lobby = v.lobby; S.rede = v.rede;
+  S.me = v.me; S.avs = v.avs; S.codigo = v.codigo || S.codigo; S.hostNome = v.hostNome; S.lider = !!v.lider; S.liderI = v.liderI || 0; S.lobby = v.lobby; S.rede = v.rede;
   S.nA = v.nA; S.minutos = v.minutos; S.vingador = v.vingador; S.eventos = v.eventos;
   if (v.regras) u.REGRAS_PARTIDA.forEach(function (x, k) { S[x[0]] = v.regras[k]; });
   S.g = v.g; S.duplo = v.duplo || null; S.ultimas = v.ultimas || null; S.cena = v.cena || null; S.rn = v.rn; S.rv = v.rv; S.rj = v.rj; S.rev = v.rev; S.pista = v.pista; S.pista2 = v.pista2; S.placar = v.placar; S.carta = v.carta; S.inv = v.inv;
@@ -875,9 +898,9 @@ T.conectando = function () {
     '<p>Isso leva poucos segundos.</p><div class="cresce"></div>' + btn('sair', 'Cancelar', 'sec') + '</div>'];
 };
 T.lobby = function () {
-  var host = S.souHost, n = S.lobby.length, bots = S.lobby.filter(function (p) { return p.bot; }).length;
+  var host = S.souHost || S.lider, n = S.lobby.length, bots = S.lobby.filter(function (p) { return p.bot; }).length;
   var lista = S.lobby.map(function (p, i) {
-    return fichaJog(i, (i === 0 && S.rede ? tag('anfitrião', '#7a55c7') : '') + (p.bot ? tag('agente', '#3d4a73') : '') + (i === S.me ? tag('você', '#ffc22e', '#15131f') : ''));
+    return fichaJog(i, (i === S.liderI && S.rede ? tag(S.lider || S.liderI !== 0 ? 'comanda' : 'anfitrião', '#7a55c7') : '') + (p.bot ? tag('agente', '#3d4a73') : '') + (i === S.me ? tag('você', '#ffc22e', '#15131f') : ''));
   }).join('');
   var nx = S.vingador ? Math.max(0, Math.min(n >= 7 ? 2 : 1, n - 2 - S.nA - 1)) : 0;
   var resumo = (S.nA === 1 ? '1 assassino' : '2 assassinos') + ', 1 médico, 1 investigador' + (nx ? ', ' + nx + (nx > 1 ? ' papéis surpresa' : ' papel surpresa') + ' (vingador, anjo, policial ou bobo)' : '') + ' e ' + Math.max(0, n - 2 - S.nA - nx) + ' inocentes.';
@@ -887,7 +910,7 @@ T.lobby = function () {
       '<p>' + (host ? 'Cada jogador abre o jogo no próprio celular e entra com este código. Só pessoas é o jeito mais real; agentes são opcionais para completar a mesa.' : 'Você está na sala. ' + esc(S.hostNome) + ' começa a partida quando todos chegarem.') + '</p>'
     : '<div><p class="rotulo">Jogo solo</p><h1 tabindex="-1" style="margin-top:4px">Você contra a cidade</h1><p style="margin-top:6px">Os outros moradores são agentes de IA. Eles mentem, desconfiam e votam. Converse com eles pelo chat.</p></div>';
   var ia = '';
-  if (host && bots > 0 && CD.IA) ia = CD.IA.painel();
+  if (S.souHost && bots > 0 && CD.IA) ia = CD.IA.painel();
   return ['noite', cena('noite.jpg', 'baixa') + '<div class="corpo">' + topo +
     '<div><p class="rotulo" style="margin-bottom:8px">Jogadores (' + n + ' de 8)</p><div class="fichas" style="justify-content:flex-start">' + lista + '</div></div>' +
     (host ? '<div class="linha">' + btn('addBot', 'Adicionar agente', 'sec mini') + btn('rmBot', 'Remover agente', 'sec mini') + '</div>' : '') +
@@ -901,7 +924,7 @@ T.lobby = function () {
     btn('sair', S.rede ? 'Sair da sala' : 'Voltar', 'sec') + '</div>'];
 };
 function nomeDe(i) { return S.lobby[i] ? S.lobby[i].nome : ''; }
-function rodapeHost() { return S.souHost && S.offlinePend ? btn('pular', 'Seguir sem quem caiu (' + S.offlinePend + ')', 'sec') : ''; }
+function rodapeHost() { return (S.souHost || S.lider) && S.offlinePend ? btn('pular', 'Seguir sem quem caiu (' + S.offlinePend + ')', 'sec') : ''; }
 function listaEspera() {
   if (!S.esperando || !S.esperando.length) return '';
   return '<p class="rotulo">Esperando</p><div class="fichas">' + S.esperando.map(function (i) {
@@ -1106,7 +1129,7 @@ function mesaTV() {
 function tvDebate() {
   var mesa = S.mesa ? '<div id="mesa">' + (S.mesaOn ? mesaTV() : fichasHtml()) + '</div>' : '<div class="fichas">' + S.g.jogadores.map(function (j) { return '<div class="ficha' + (j.vivo ? '' : ' fora') + '">' + av(j.id, j.vivo ? '' : 'fora') + esc(j.nome) + '</div>'; }).join('') + '</div>';
   return ['dia', '<div class="corpo tvlarga"><div class="tvgrade"><div class="tvcol"><div class="debtopo"><div><p class="rotulo">' + u.rotDia('debate') + '</p><h1 tabindex="-1" id="chamada">' + (S.g.duelo ? 'Quem está mentindo?' : 'Quem parece suspeito?') + '</h1>' + u.avisoDuelo() + '</div>' +
-    '<div class="cartao relmini"><span class="relogio" id="relogio" role="timer"></span><div class="barra"><i id="barra"></i></div></div></div>' + mesa + '</div>' +
+    '<div class="cartao relmini"><span class="relogio" id="relogio" role="timer"></span><div class="barra"><i id="barra"></i></div></div></div>' + mesa + (S.souHost ? '<div class="tvbts">' + btn('irVotar', 'Encerrar o debate e votar', 'sec mini') + '</div>' : '') + '</div>' +
     '<div class="tvcol tvlado"><p class="rotulo">Conversa da cidade</p><div id="tvChat" class="tvchat" aria-live="polite"></div></div></div></div>'];
 }
 function tvLobby() {
@@ -1114,7 +1137,8 @@ function tvLobby() {
   var lista = S.lobby.map(function (p, i) { return fichaJog(i, p.bot ? tag('agente', '#3d4a73') : ''); }).join('');
   return ['noite', cena('noite.jpg') + '<div class="corpo centro"><p class="rotulo">Entre pelo celular</p><h1 tabindex="-1" class="titulo">Sala ' + esc(S.codigo) + '</h1>' +
     '<div class="qrtv">' + qrHtml(linkSala()) + '<div><p style="color:var(--fg)"><b>Aponte a câmera do celular para o QR code</b></p><p style="margin-top:10px">Ou abra <b style="color:#ffc22e">' + esc(link.replace(/^https?:\/\//, '')) + '</b>, toque em Entrar e digite <b style="color:#ffc22e">' + esc(S.codigo) + '</b>.</p></div></div>' +
-    '<div class="fichas">' + lista + '</div><p>' + S.lobby.length + ' de 8 jogadores · ' + esc(S.hostNome) + ' começa a partida pelo celular.</p></div>'];
+    '<div class="fichas">' + lista + '</div><p>' + S.lobby.length + ' de 8 jogadores · ' + (!S.souHost ? esc(S.hostNome) + ' começa a partida pelo celular.' : S.liderI < 0 ? 'O primeiro celular a entrar comanda a partida.' : esc(S.hostNome) + ' comanda pelo celular. Também dá para começar por aqui.') + '</p>' +
+    (S.souHost ? '<div class="linha tvbts">' + btn('addBot', '+ Agente', 'sec mini') + btn('rmBot', '− Agente', 'sec mini') + '<button type="button" class="btn" data-act="comecar"' + (S.lobby.length < MIN ? ' disabled' : '') + '>' + (S.lobby.length < MIN ? 'Faltam ' + (MIN - S.lobby.length) + ' para começar' : 'Começar com ' + S.lobby.length) + '</button></div>' : '') + '</div>'];
 }
 function contTV() {
   var p = S.tvProntos || { total: 0, faltam: 0 }, feitos = Math.max(0, p.total - p.faltam);
@@ -1146,6 +1170,7 @@ CD.AO_ENTRAR.debate = function () { debateEntrar(); if (S.modo === 'tv') feedTV(
 /* ================= ganchos no app ================= */
 var MENU = {
   criarSala: function () { criarSala(0); },
+  criarTV: function () { criarSalaTV(0); },
   entrarSala: entrarSala,
   entrarTV: entrarTV,
   solo: function () {
@@ -1186,7 +1211,7 @@ CD.interceptar = function (act, b) {
   if (act === 'proximo') a = S.tela === 'carta' ? 'pronto' : 'visto';
   var sel = S.sel === undefined ? null : S.sel, val = a === 'recado' ? String(S.recadoTxt || '').slice(0, 90) : b.dataset.v;
   if (a === 'recado') S.recadoTxt = '';
-  if (S.souHost) hostAcao(0, a, val, sel);
+  if (S.souHost) hostAcao(G && G.tvHost ? -1 : 0, a, val, sel);
   else if (Rede.conn) {
     try { Rede.conn.send({ t: 'acao', act: a, v: val, sel: sel }); } catch (e) {}
     if (b.classList.contains('btn')) b.disabled = true;
@@ -1196,11 +1221,12 @@ CD.interceptar = function (act, b) {
 CD.posRender = function () {
   if (S.modo === 'tv') {
     document.body.classList.add('tv');
-    document.querySelectorAll('#app .corpo [data-act]').forEach(function (b) { if (b.classList.contains('btn')) b.remove(); else b.disabled = true; });
+    /* a TV que criou a sala fica com os botões de conduzir a partida: dá para usar o controle remoto */
+    document.querySelectorAll('#app .corpo [data-act]').forEach(function (b) { if (S.souHost && (SO_HOST[b.dataset.act] || b.dataset.act === 'sair')) return; if (b.classList.contains('btn')) b.remove(); else b.disabled = true; });
     return;
   }
   document.body.classList.remove('tv');
-  if (S.modo !== 'cliente') return;
+  if (S.modo !== 'cliente' || S.lider) return;
   document.querySelectorAll('#app [data-act]').forEach(function (b) {
     if (!SO_HOST[b.dataset.act]) return;
     if (b.classList.contains('btn')) {
@@ -1211,7 +1237,7 @@ CD.posRender = function () {
     } else b.disabled = true;
   });
 };
-CD.hostAcao = function (pid, act, v, sel) { hostAcao(pid, act, v, sel); };
+CD.hostAcao = function (pid, act, v, sel) { hostAcao(G && G.tvHost ? -1 : pid, act, v, sel); };
 CD.rede = {
   peer: function () { return Rede.peer; },
   peerId: function () { return Rede.peer && Rede.peer.open ? Rede.peer.id : ''; },

@@ -558,6 +558,8 @@ app.addEventListener('click', function (e) {
   if (b.dataset.act === 'rpAbrir') { S.rpAberto = !S.rpAberto; render(false); return; }
   if (b.dataset.act === 'instalar') { instalar(); return; }
   if (b.dataset.act === 'abrirJogo') { abrirJogo(b); return; }
+  if (b.dataset.act === 'naTela') { abrirJogo(b, true); return; }
+  if (b.dataset.act === 'ajudaTV') { ajudaTV(); return; }
   if (b.dataset.act === 'testarVoz') {
     var sm = b.querySelector('small'), tit = b.querySelector('b'), ic = b.querySelector('.rpcheck');
     var parado = function (m) { b.removeAttribute('data-tocando'); tit.textContent = 'Testar a narração'; ic.textContent = '▶'; if (m) sm.textContent = m; };
@@ -583,28 +585,41 @@ app.addEventListener('input', function (e) {
 
 /* ---------- telas ---------- */
 /* tela inicial: um cartaz para cada jogo */
+/* TV ou computador: dá para criar a sala na própria tela, sem precisar de um celular antes */
+function telona() { return /\bTV\b|SmartTV|SMART-TV|Tizen|Web0S|webOS|BRAVIA|AFT[A-Z]|GoogleTV|Android TV|CrKey|HbbTV|NetCast|VIDAA|Roku|PlayStation|Xbox/i.test(navigator.userAgent) || /[?&]tv\b/.test(location.search) || (innerWidth >= 900 && innerWidth > innerHeight * 1.2); }
 function cartaz(id, fundo, arte, tit, txt, info) {
-  return '<button type="button" class="cartaz c-' + id + '" data-act="abrirJogo" data-v="' + id + '"><img class="cfundo" src="' + A + fundo + '" alt=""><span class="carte" aria-hidden="true">' + arte + '</span>' +
-    '<span class="ctxt"><b>' + tit + '</b><span>' + txt + '</span><small>' + info + '</small><i>Jogar</i></span></button>';
+  var tv = telona();
+  return '<div class="cartaz c-' + id + '"><img class="cfundo" src="' + A + fundo + '" alt=""><span class="carte" aria-hidden="true">' + arte + '</span><button type="button" class="ctoque" tabindex="-1" data-act="abrirJogo" data-v="' + id + '" aria-label="Jogar"></button>' +
+    '<div class="ctxt"><b>' + tit + '</b><span>' + txt + '</span><small>' + info + '</small>' + (tv ? '<button type="button" class="cbt" data-act="naTela" data-v="' + id + '">Criar sala nesta tela</button><button type="button" class="cbt fino" data-act="abrirJogo" data-v="' + id + '">Outros jeitos de jogar</button>' : '<button type="button" class="cbt" data-act="abrirJogo" data-v="' + id + '">Jogar</button>') + '</div></div>';
 }
-function abrirJogo(b) {
-  var v = b.dataset.v, calmo = window.matchMedia && matchMedia('(prefers-reduced-motion:reduce)').matches; if (b.parentNode.classList.contains('foi')) return;
-  Som.tom(520, 0.12, 'triangle', 0.12); Som.tom(780, 0.2, 'triangle', 0.1, 0.09); vibrar(20); b.parentNode.classList.add('foi'); b.classList.add('este');
-  setTimeout(function () { if (v === 'detetive') location.href = 'detetive.html'; else { S.tela = 'menu'; render(true); } }, calmo ? 0 : 430);
+function abrirJogo(b, direto) {
+  var v = b.dataset.v, calmo = window.matchMedia && matchMedia('(prefers-reduced-motion:reduce)').matches, c = b.closest('.cartaz'), p = c.parentNode; if (p.classList.contains('foi')) return;
+  Som.tom(520, 0.12, 'triangle', 0.12); Som.tom(780, 0.2, 'triangle', 0.1, 0.09); vibrar(20); p.classList.add('foi'); c.classList.add('este');
+  setTimeout(function () { if (v === 'detetive') location.href = 'detetive.html' + (direto ? '?criar=1' : ''); else if (direto && CD.interceptar) CD.interceptar('criarTV', b); else { S.tela = 'menu'; render(true); } }, calmo ? 0 : 430);
 }
+function ajudaTV() { var e = document.getElementById('ajudaTV'); if (e) e.hidden = !e.hidden; }
+/* controle remoto: as setas andam para o botão mais perto naquela direção */
+document.addEventListener('keydown', function (e) {
+  var d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key]; if (!d || !(telona() || S.modo === 'tv') || (e.target && /INPUT|TEXTAREA/.test(e.target.tagName) && d[0])) return;
+  var bs = Array.prototype.filter.call(document.querySelectorAll('button:not(:disabled):not([tabindex="-1"]),input,a[href]'), function (b) { var r = b.getBoundingClientRect(); return r.width > 0 && r.height > 0; }); if (!bs.length) return; e.preventDefault();
+  var at = bs.indexOf(document.activeElement) >= 0 ? document.activeElement : null; if (!at) { (document.querySelector('.cbt,.btn:not(:disabled)') || bs[0]).focus(); return; }
+  var c = function (b) { var r = b.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }, p = c(at), m = null, md = 1e9;
+  bs.forEach(function (b) { if (b === at) return; var q = c(b), dx = q[0] - p[0], dy = q[1] - p[1], f = dx * d[0] + dy * d[1], l = Math.abs(dx * d[1]) + Math.abs(dy * d[0]); if (f < 6) return; var n = f + l * 2.2; if (n < md) { md = n; m = b; } }); if (m) { m.focus(); m.scrollIntoView({ block: 'nearest' }); }
+});
 /* voltar do detetive pelo botão do navegador: a tela guardada volta no meio da animação */
 window.addEventListener('pageshow', function (e) { if (e.persisted && S.tela === 'escolha') render(true); });
 var TELAS = {
   escolha: function () {
-    return ['noite', '<div class="escolha"><h1 class="sr" tabindex="-1">Escolha o jogo</h1>' +
+    return ['noite' + (telona() ? ' larga' : ''), '<div class="escolha"><h1 class="sr" tabindex="-1">Escolha o jogo</h1>' +
       cartaz('dorme', 'noite.jpg', ['investigador', 'medico', 'vilao'].map(function (c) { return '<img src="' + A + 'carta_' + c + '.jpg" alt="">'; }).join(''), 'Cidade<br>Dorme', 'À noite alguém mata. De dia, vocês votam.', '5 a 8 jogadores, amigos ou IA') +
-      cartaz('detetive', 'mapa_caso.webp', '<img class="cenv" src="' + A + 'envelope.webp" alt=""><img class="cfaca" src="' + A + 'arma_faca.webp" alt=""><img class="cmar" src="' + A + 'arma_martelo.webp" alt="">', 'O Caso<br>da Cidade', 'Quem foi, com que arma e onde?', 'Você contra detetives da IA') + '</div>'];
+      cartaz('detetive', 'det/capa.webp', '<img class="cenv" src="' + A + 'envelope.webp" alt="">', 'O Caso<br>da Cidade', 'Quem foi, com que arma e onde?', '3 a 6 detetives, amigos ou IA') +
+      (telona() ? '' : '<button type="button" class="ctvbt" data-act="ajudaTV"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v12H3zM8 21h8" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>Jogar na TV</button><div class="ctv" id="ajudaTV" role="dialog" aria-label="Jogar na TV" hidden><div><h2>Jogar na TV</h2><p>No navegador da TV, abra</p><p class="cend">' + esc(location.host + location.pathname) + '</p><p>e toque em <b>Criar sala nesta tela</b>. A cidade aparece na TV e cada celular entra pelo QR code para jogar.</p><button type="button" class="btn" data-act="ajudaTV">Entendi</button></div></div>') + '</div>'];
   },
   menu: function () {
     return ['noite', cena('noite.jpg') + '<div class="corpo">' +
       '<div><h1 class="titulo" tabindex="-1">CIDADE DORME</h1><p style="margin-top:8px">Alguém entre vocês mata à noite. Descubra quem antes que seja tarde.</p>' +
       (historicoTexto() ? '<p class="aviso" style="margin-top:6px">Seu histórico: ' + historicoTexto() + '</p>' : '') + '</div>' +
-      (salaUrl && S.codigo === salaUrl ? '<div class="convite" role="status"><p>Você foi convidado para a sala <b>' + esc(salaUrl) + '</b>. Escolha seu personagem, digite seu nome e toque em <b>Entrar</b>. Se esta tela for a TV (iPad), toque em <b>Usar esta tela como TV</b>.</p></div>' : '') +
+      (salaUrl && S.codigo === salaUrl ? '<div class="convite" role="status"><p>Você foi convidado para a sala <b>' + esc(salaUrl) + '</b>. Escolha seu personagem, digite seu nome e toque em <b>Entrar</b>. Se esta tela for a TV (iPad), toque em <b>Ligar esta tela numa sala já criada</b>.</p></div>' : '') +
       btn('regras', 'Como jogar', 'sec') +
       (S.erro ? '<p class="erro" role="alert">' + esc(S.erro) + '</p>' : '') +
       '<div><p class="rotulo" style="margin-bottom:8px">Seu personagem</p><div class="escav">' + [1, 2, 3, 4, 5, 6, 7, 8].map(function (n) {
@@ -616,7 +631,7 @@ var TELAS = {
       '<div class="linha" style="align-items:flex-end"><label class="campo" style="flex:1"><span class="rotulo">Código da sala</span><input type="text" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" data-campo="codigo" value="' + esc(S.codigo) + '" placeholder="Ex.: LUA7" class="codigo"></label>' +
       '<button type="button" class="btn sec" data-act="entrarSala" style="width:auto;min-height:56px;padding:0 22px">Entrar</button></div>' +
       '<div class="ou"><span>sem internet ou sem amigos</span></div>' +
-      btn('solo', 'Jogar sozinho contra a IA', 'sec') + btn('jogarLocal', 'Um celular só, passando de mão em mão', 'sec') + btn('entrarTV', 'Usar esta tela como TV (telão)', 'sec') +
+      btn('solo', 'Jogar sozinho contra a IA', 'sec') + btn('jogarLocal', 'Um celular só, passando de mão em mão', 'sec') + '<div class="ou"><span>esta tela é a TV?</span></div>' + btn('criarTV', 'Criar sala nesta tela', telona() ? '' : 'sec') + btn('entrarTV', 'Ligar esta tela numa sala já criada', 'sec') +
       (instalado() ? '' : btn('instalar', 'Instalar o jogo no celular', 'sec')) +
       '<p style="text-align:center"><a href="privacidade.html" style="color:#c9c3ea;font-size:13px">Política de privacidade</a></p></div>'];
   },
@@ -775,7 +790,7 @@ var TELAS = {
     var pend = S.virada && vingancaPendente();
     var info = S.virada
       ? '<h2 style="color:' + p.cor + ';font-size:34px">' + esc(j.nome) + ' ' + era + '</h2><p style="color:var(--fg);font-size:18px">' + linha + '</p><div class="cresce"></div>' + btn('aposRev', pend ? (online() ? 'A vez de ' + esc(j.nome) : 'Entregar o celular a ' + esc(j.nome)) : (S.g.vencedor ? 'Ver o resultado' : (voto ? 'Anoitecer' : 'Continuar')))
-      : '<h2 class="pulsa">' + (S.modo === 'cliente' || S.modo === 'tv' ? esc(S.hostNome) + ' vai revelar a carta' : 'Toque na carta para revelar') + '</h2>';
+      : '<h2 class="pulsa">' + ((S.modo === 'cliente' && !S.lider) || (S.modo === 'tv' && !S.souHost) ? esc(S.hostNome) + ' vai revelar a carta' : 'Toque na carta para revelar') + '</h2>';
     return ['noite', '<div class="corpo centro" style="padding-top:34px"><p class="rotulo">' + 'Dia ' + S.g.dia + (S.rev.vinganca ? ' · a vingança' : (voto ? ' · sentença cumprida' : ' · a vítima')) + '</p><h1 tabindex="-1">Quem era ' + esc(j.nome) + '?</h1>' +
       '<button type="button" class="carta-btn" data-act="virarRev" aria-label="Revelar a carta"' + (S.virada ? ' disabled' : '') + '><div class="carta' + (S.virada ? ' virada' : '') + '">' +
       '<img src="' + A + 'carta_verso.jpg" alt="" decoding="sync"><img class="frente" src="' + A + p.carta + '" alt="" decoding="sync"></div></button>' + info + '</div>'];
@@ -895,7 +910,7 @@ var REGRAS = [
   ['Os papéis', '<b>Assassino:</b> toda noite escolhe uma vítima. De dia, finge ser inocente.<br><b>Médico:</b> toda noite protege alguém do ataque (pode se proteger, mas não duas noites seguidas).<br><b>Investigador:</b> toda noite sai para investigar alguém e descobre se a pessoa saiu de casa. Quem sai agiu: assassino, médico, investigador, policial ou anjo (os três últimos só nas noites em que usam o poder).<br><b>Álibi:</b> a pessoa ficou em casa naquela noite, então NÃO é assassino (vale para a partida toda). Ela ainda pode sair em outras noites se for médico, investigador, policial ou anjo.<br><b>Inocente:</b> não age à noite; debate e vota.<br><br><b>Papéis extras</b> (sorteados a cada partida: 1 com até 6 jogadores, 2 com 7 ou 8):<br><b>Vingador:</b> se for eliminado, leva alguém junto.<br><b>Anjo:</b> uma vez na partida, traz de volta alguém que morreu.<br><b>Policial:</b> uma vez na partida, prende alguém à noite: o preso não age e não pode morrer.<br><b>Bobo:</b> joga sozinho e vence se for condenado no julgamento.<br><br>O investigador vê quem saiu de casa: assassino, médico, policial e anjo saem.'],
   ['A noite', 'Todo mundo escolhe alguém em segredo, até quem não tem poder, para ninguém se entregar pelo tempo de tela. Depois vem o ataque.'],
   ['O dia', '1. A cidade descobre quem morreu. Se a opção estiver ligada, a carta da vítima é revelada; senão, só no fim.<br>2. Uma pista dá álibi a alguém que com certeza não é assassino.<br>3. Debate com tempo marcado: acuse, defenda, minta.<br>4. Cada um acusa alguém em segredo. O mais acusado vai a julgamento (empate: ninguém).<br>5. O acusado tem tempo para se defender (30 segundos num celular só, 1 minuto online).<br>6. A cidade vota culpado ou inocente. Empate absolve. Condenado sai e sua carta é revelada.'],
-  ['Modo TV', 'Quer jogar na sala? Crie a sala no celular. Na TV (ou num notebook ligado nela), abra o jogo, digite o código e toque em <b>Usar esta tela como TV</b>. A TV mostra a noite, as mortes, as cartas reveladas, o debate e os votos; cada celular fica só com o que é secreto: sua carta, sua ação e seu voto.'],
+  ['Modo TV', 'Quer jogar na sala? Crie a sala no celular. Na TV (ou num notebook ligado nela), abra o jogo, digite o código e toque em <b>Ligar esta tela numa sala já criada</b>. A TV mostra a noite, as mortes, as cartas reveladas, o debate e os votos; cada celular fica só com o que é secreto: sua carta, sua ação e seu voto.'],
   ['Eventos', 'A partir da segunda noite, às vezes algo muda: <b>Apagão</b> (o médico não age), <b>Tempestade</b> (debate pela metade), <b>Dia de fúria</b> (empate condena), <b>Carta anônima</b> (um de três nomes é assassino), <b>Nave</b> (leva alguém por um dia: não vota nem é acusado), <b>Lua de sangue</b> (o médico falha, mas o investigador vê se a pessoa é assassina), <b>Festa na praça</b> (ninguém morre e o debate dura mais) e <b>Testemunha</b> (online: alguém recebe em segredo o que viu, e pode ter se enganado).'],
   ['Fantasmas', 'Quem morre vira fantasma. <b>Uma vez na partida</b>, numa noite, o fantasma pode voltar e <b>acompanhar alguém</b>: vê com certeza se a pessoa saiu de casa. De manhã, a cidade recebe um <b>recado do além</b> com o que ele viu, sem saber qual fantasma foi. Ele não fala nada além disso.'],
   ['Online', 'Um cria a sala e passa o código. Cada um joga no próprio celular. O chat da cidade fecha à noite; os assassinos têm um chat secreto; quem morre conversa no chat dos mortos. Se alguém cair, toque em "Voltar para a sala" no menu.']
