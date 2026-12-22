@@ -31,8 +31,8 @@ float h2(vec2 p){ return fract(sin(dot(p,vec2(41.3,289.1)))*43758.5453); }
 float ru(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y); }
 void main(){ vec3 a=texture2D(tA,vU).rgb,b=texture2D(tB,vU).rgb; vec3 l=a*a*(uCeu+uRaio)+b*b*uLamp*3.1; vec3 V=normalize(vP-uOlho);
  float poca=smoothstep(.36,.66,ru(vP.xz*1.7+3.)*.62+ru(vP.xz*5.1)*.38)*(1.-vL*.72)*uMolho; vec2 on=vec2(ru(vP.xz*7.+uTempo*1.1)-.5,ru(vP.xz*7.-uTempo*.9+7.)-.5)*.085+vec2(ru(vP.xz*26.-uTempo*2.)-.5,ru(vP.xz*26.+uTempo*2.+9.)-.5)*.05; vec3 N=normalize(vec3(on.x,1.,on.y)),R=reflect(V,N); vec3 e=vec3(0.);
- vec2 dv=normalize(V.xz)*vec2(1./uCaixa.z,-1./uCaixa.w); for(int i=1;i<5;i++){ vec3 q=texture2D(tB,vU+dv*(float(i)*.23+on.x)).rgb; e+=q*q*.34*uLamp; }
- for(int i=0;i<9;i++){ vec3 D=uNeonP[i]-vP; float d=length(D); D/=d; vec2 r=normalize(R.xz+1e-4),s=normalize(D.xz+1e-4); float lado=max(0.,dot(r,s)); float alt=abs(R.y-D.y); e+=uNeonC[i]*uNeonZ[i]*pow(lado,70.)*exp(-alt*alt*6.)*4.6/(1.+d*.5); }
+ if(uMolho>.01){ vec2 dv=normalize(V.xz)*vec2(1./uCaixa.z,-1./uCaixa.w); for(int i=1;i<5;i++){ vec3 q=texture2D(tB,vU+dv*(float(i)*.23+on.x)).rgb; e+=q*q*.34*uLamp; }
+ for(int i=0;i<9;i++){ vec3 D=uNeonP[i]-vP; float d=length(D); D/=d; vec2 r=normalize(R.xz+1e-4),s=normalize(D.xz+1e-4); float lado=max(0.,dot(r,s)); float alt=abs(R.y-D.y); e+=uNeonC[i]*uNeonZ[i]*pow(lado,70.)*exp(-alt*alt*6.)*4.6/(1.+d*.5); } }
  float fr=.18+.82*pow(1.-max(0.,-V.y),2.5); l+=e*poca*fr*(uLamp*.8+.2); l+=poca*fr*uCeu*vec3(.010,.014,.032);
  l*=vZ<1.?vZ:1.; l+=max(0.,vZ-1.)*(a*a*1.8+b*b*.9); gl_FragColor=vec4(saida(l,vP),1.); }`;
 /* tudo que se mexe: boneco, carro, dado. Recebe a luz do poste mais perto pela textura do chão */

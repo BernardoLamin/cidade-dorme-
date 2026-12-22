@@ -10,7 +10,7 @@ export const CORES = ['#ffc22e', '#ff5f6b', '#4cc9f0', '#7be88b', '#c77dff', '#f
 const ZN = ['', 'd1', 'd2', 'd3', 'd5', 'd7', 'p', 'cli', 'd8', 'pol', 'ap1', 'ap2', 'est'], lerp = (a, b, k) => a + (b - a) * k, cl = (x, a, b) => Math.max(a, Math.min(b, x));
 export const E = { io: (t) => t * t * (3 - 2 * t), sai: (t) => 1 - (1 - t) ** 3, entra: (t) => t * t * t, pula: (t) => { const c = 1.9; return 1 + (c + 1) * (t - 1) ** 3 + c * (t - 1) ** 2; }, lin: (t) => t };
 /* o céu conforme a noite passa: [quanto da noite, luz do céu, postes, fundo] */
-const CEU = [[0, [0.74, 0.78, 1.04], 1.05, '#0c0f22'], [0.45, [0.58, 0.64, 1.0], 1.12, '#080a1b'], [0.72, [0.66, 0.66, 1.06], 1.05, '#0f0c26'], [0.88, [1.5, 0.95, 1.2], 0.85, '#2a1840'], [1, [5.2, 2.9, 1.15], 0.2, '#a8563f']];
+const CEU = [[0, [0.74, 0.78, 1.04], 1.05, '#0c0f22'], [0.45, [0.58, 0.64, 1.0], 1.12, '#080a1b'], [0.72, [0.66, 0.66, 1.06], 1.05, '#0f0c26'], [0.88, [1.5, 0.95, 1.2], 0.85, '#2a1840'], [1, [7.4, 3.5, 1.25], 0.2, '#6f4a72']];
 const HTML = (s) => { const d = document.createElement('div'); d.innerHTML = s; return d.firstElementChild; };
 
 export class Mesa3D {
@@ -56,7 +56,7 @@ export class Mesa3D {
 
   /* ---------- câmera ---------- */
   geral(corta) { if (!this.s) return; this.modo = 'geral'; const p = this.pl; if (!this.gEst) { const a = [[-0.5, 0, -0.35], [p.larg + 0.5, 0, -0.35], [-0.5, 0, p.prof + 0.55], [p.larg + 0.5, 0, p.prof + 0.55], [1.2, 2.5, 1.2], [p.larg - 1.2, 2.5, 1.2]]; /* o ângulo mais alto que ainda aproveita toda a largura */ let m = null; for (const el of p.deitada ? [1.0, 0.92, 0.84, 0.76] : [1.0, 0.92, 0.84, 0.76]) { const s = this.cam.caber(a, el, 0, 0.99); if (!m || s.d < m.d * 0.985) m = s; } this.gEst = m; /* letreiros do tamanho dos quarteirões na tela */ const u = (2 * m.d * Math.tan((this.cam.c.fov * Math.PI) / 360)) / this.h; this.te = +cl(CID.P / u / 112, 0.86, 2.4).toFixed(2); } this.cam.ir(this.gEst, 3.4); if (corta) this.cam.cortar(); }
-  vitrine() { this.geral(true); this.modo = 'vitrine'; Object.assign(this.cam.al, { d: this.gEst.d * 0.82, el: 0.62 }); this.cam.cortar(); this.rot.hidden = true; }
+  vitrine() { if (!this.s) return; this.geral(true); this.modo = 'vitrine'; Object.assign(this.cam.al, { d: this.gEst.d * 0.82, el: 0.62 }); this.cam.cortar(); this.rot.hidden = true; }
   sairVitrine() { if (this.modo === 'vitrine') { this.rot.hidden = false; this.geral(); } }
   perto(d) { const menor = Math.min(this.w - this.area.l - this.area.r, (this.h - this.area.t - this.area.b) * 1.05); return d * cl(560 / menor, 0.72, 1.5) * (this.h / 844); }
   foco(x, z, d, rig, el, az) { this.modo = 'foco'; this.cam.ir({ x, y: 0.45, z, d: Math.min(this.perto(d || 13), (this.gEst || { d: 60 }).d * 0.95), el: el || 0.72, az: az || 0 }, rig || 3.6); }
@@ -169,6 +169,8 @@ export class Mesa3D {
   iris(fecha) { if (this.calmo) return Promise.resolve(); const a = this.area, x = (a.l + this.w - a.r) / 2, y = (a.t + this.h - a.b) / 2, R = Math.hypot(this.w, this.h) * 0.75; return this.mov(fecha ? 330 : 420, (u) => { const r = fecha ? R * (1 - u) : R * u; this.cv.style.clipPath = this.cv.style.webkitClipPath = !fecha && u >= 1 ? '' : 'circle(' + r.toFixed(0) + 'px at ' + x + 'px ' + y + 'px)'; }, fecha ? E.sai : E.entra); }
   enquadrar(pose, corta) { const P = { geral: [[[-1.95, -0.1, 1.45], [1.9, -0.1, 1.45], [1.9, 0, -1.5], [-1.95, 1.5, -1.5], [1.9, 1.5, -1.5], [-1.95, 1.4, 1.45]], 0.74, 0.3], cadeira: [[[-1.05, 0, 0.95], [1.2, 0, 0.95], [-1.05, 1.3, 0], [1.2, 1.3, 0]], 0.44, 0.24] }[pose]; this.sala.pose = pose; const ar = { ...this.area }; if (pose === 'cadeira' && this.extra) ar.b += this.extra.b; this.camS.tamanho(this.w, this.h, ar); const s = this.camS.caber(P[0], P[1], P[2], 0.98); this.camS.ir(s, 1.8); if (corta) this.camS.cortar(); }
   async entrar(l, pose) { const S = await sala(this.base, l), s = new Scene(); s.add(S.g); if (this.onde === 'cidade') await this.iris(true); this.sala = { l, S, s, bon: [], obj: [], t: 0 }; this.onde = 'sala'; this.el.classList.add('dentro'); LS.ap.value.fromArray(S.luz); LS.lf.value = 0; LS.clarao.value = 0; LS.fc.value.setRGB(0, 0, 0); this.salaCor = new Color(S.luz[3]); this.enquadrar(pose, true); }
+  /* baixa os interiores aos poucos, para nenhuma cena esperar a rede */
+  async preparar() { for (const l of LUG) { if (!this.vivo) return; try { await sala(this.base, l); } catch (e) {} await new Promise((ok) => setTimeout(ok, 250)); } }
   async sair() { if (this.onde === 'cidade' || !this.sala) return; await this.iris(true); this.sala = null; if (!this.s) { this.cv.style.clipPath = this.cv.style.webkitClipPath = ''; this.r.clear(); return; } this.onde = 'cidade'; this.el.classList.remove('dentro'); this.iris(false); }
   boneco(id, x, z, ry, clipe) { const b = new Boneco(this.P, id, this.cid, { mats: { corpo: matNaSala(), traco: matTracoSala() } }); b.g.position.set(x, 0, z); b.g.rotation.y = ry; b.tocar(clipe || 'idle'); b.passo(0.2); this.sala.s.add(b.g); this.sala.bon.push(b); return b; }
   coisa(nome, x, y, z, ry, s, o) { const g = new Group(), q = this.P.G[nome]; g.add(new Mesh(q.g, matNaSala(o)), new Mesh(q.h, matTracoSala())); g.position.set(x, y, z); g.rotation.y = ry || 0; g.scale.setScalar(s || 1); this.sala.s.add(g); return g; }
