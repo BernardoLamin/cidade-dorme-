@@ -7,3 +7,4 @@ window.robo=(o={})=>{ const T=CasoDaCidade,J=T.jogo; if(!J||!J.vivo) return 'sem
  if(t==='destino'||t==='sirene'){ const pos=J.J(J.eu).pos, ps=['d1','d2','d3','d5','d7','p','cli','d8','pol'].filter(l=>l!==pos&&!J.S.fechados.includes(l)).sort((a,b)=>J.mapa.dist(pos,a)-J.mapa.dist(pos,b)); J.tocouMesa({lugar:ps[Math.floor(r()*2)]}); setTimeout(()=>clica(q('[data-a=ir]')),60); return t; }
  const fi=[...document.querySelectorAll('.ficha.pode')]; if(fi.length&&r()<(o.prova||.5)){ clica(fi[0]); return 'ficha'; }
  const bs=[...document.querySelectorAll('#acoes .btn')].filter(b=>b.dataset.a!=='acusar'||(J.S.hora>=(o.acusa||5)&&r()<.15)), b=t==='lugar'?(bs.find(x=>x.dataset.a==='palpite')||bs.find(x=>x.dataset.a==='busca')||bs[0]):bs[Math.floor(r()*bs.length)]; if(b){ const a=b.dataset.a; clica(b); return a; } return 'nada'; };
+;0

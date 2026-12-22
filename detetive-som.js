@@ -33,7 +33,7 @@ function hz(m) { return 440 * Math.pow(2, (m - 69) / 12); }
 var B = 60 / 88, comp = 0, prox = 0, relogio = null, modo = '', chuva = null;
 var ACORDES = [[38, [53, 57, 60, 64]], [38, [53, 57, 60, 64]], [43, [53, 58, 62, 65]], [43, [53, 58, 62, 65]], [40, [55, 58, 62, 64]], [45, [55, 58, 61, 65]], [38, [53, 57, 60, 64]], [45, [55, 58, 61, 67]]];
 var ANDA = [[0, 3, 7, 10], [12, 10, 7, 5], [0, 3, 7, 10], [12, 10, 7, 6], [0, 3, 6, 10], [0, 4, 7, 11], [0, 7, 3, 5], [0, 4, 7, 6]], SOLO = [62, 65, 67, 68, 69, 72, 74, 77];
-var ult = 3;
+var ult = 3, pedido = '';
 function compasso(n, t) {
   var a = ACORDES[n % 8], w = ANDA[n % 8], i;
   for (i = 0; i < 4; i++) { var f = hz(a[0] + w[i]), tt = t + i * B; tom(mus, f, tt, 0.62, 'triangle', 0.26, 0.012); tom(mus, f * 2, tt, 0.16, 'sine', 0.05); chiado(mus, tt, 0.03, 'bandpass', 900, 0.03, 1);
@@ -50,7 +50,7 @@ function bater() {
 function volume() { if (mus) mus.gain.setTargetAtTime(!pref.musica || !modo ? 0 : tocando ? 0.35 : 1, ctx.currentTime, 0.25); }
 function garoa() { if (chuva || !ctx) return; chuva = ctx.createGain(); chuva.gain.value = 0; chuva.connect(mestre); [['lowpass', 700, 0.075], ['bandpass', 3200, 0.02]].forEach(function (x) { var s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(); s.buffer = ruido; s.loop = true; f.type = x[0]; f.frequency.value = x[1]; g.gain.value = x[2]; s.connect(f); f.connect(g); g.connect(chuva); s.start(); }); }
 function trilha(m) {
-  modo = m || ''; acordar(); if (!ctx) return;
+  pedido = m || ''; modo = quieto ? '' : pedido; acordar(); if (!ctx) return;
   garoa(); if (chuva) chuva.gain.setTargetAtTime(modo && pref.musica ? 1 : 0, ctx.currentTime, 0.4);
   if (modo && pref.musica) { prox = 0; if (!relogio) relogio = setInterval(bater, 150); bater(); } else { clearInterval(relogio); relogio = null; }
   volume();
@@ -100,21 +100,34 @@ var Som = {
 /* ---------- narrador ---------- */
 var guarda = {}, fila = [], tocando = null, vezN = 0, ocupado = false;
 function encurtar(b) { try { var d = b.getChannelData(0), sr = b.sampleRate, max = sr * 0.22, o = new Float32Array(d.length), k = 0, q = sr, i, fim = 0; for (i = 0; i < d.length; i++) { if (Math.abs(d[i]) < 0.012) { if (++q > max) continue; } else { q = 0; fim = k; } o[k++] = d[i]; } k = Math.min(k, fim + Math.floor(sr * 0.12)); var c = ctx.createBuffer(1, Math.max(1, k), sr); c.getChannelData(0).set(o.subarray(0, k)); return c; } catch (e) { return b; } }
+/* áudio leve do servidor: IMA ADPCM, 4 bits por amostra */
+var DEG = [], IND = [-1, -1, -1, -1, 2, 4, 6, 8]; (function () { var v = 7; for (var i = 0; i < 89; i++) { DEG.push(Math.min(32767, Math.round(v))); v = Math.max(v + 1, v * 1.1); } })();
+function abrirAudio(ab) {
+  var d = new DataView(ab); if (ab.byteLength < 12 || d.getUint32(0) !== 0x41445031) return new Promise(function (ok, no) { ctx.decodeAudioData(ab, ok, no); });
+  var taxa = d.getUint32(4, true), n = d.getUint32(8, true), b = new Uint8Array(ab, 12), a = ctx.createBuffer(1, Math.max(1, n), taxa), s = a.getChannelData(0), p = 0, i = 0;
+  for (var k = 0; k < n; k++) { var c = (k & 1 ? b[k >> 1] >> 4 : b[k >> 1]) & 15, st = DEG[i], e = st >> 3; if (c & 4) e += st; if (c & 2) e += st >> 1; if (c & 1) e += st >> 2; p = Math.max(-32768, Math.min(32767, c & 8 ? p - e : p + e)); i = Math.max(0, Math.min(88, i + IND[c & 7])); s[k] = p / 32768; }
+  return Promise.resolve(a);
+}
 function baixar(id) {
-  if (!guarda[id]) { guarda[id] = fetch(URL_FALA + 'det_' + id).then(function (r) { if (!r.ok) throw new Error('fala'); return r.arrayBuffer(); }).then(function (ab) { return new Promise(function (ok, no) { ctx.decodeAudioData(ab, ok, no); }); }).then(encurtar); guarda[id].catch(function () { setTimeout(function () { delete guarda[id]; }, 20000); }); }
+  if (!guarda[id]) { guarda[id] = fetch(URL_FALA + 'det_' + id + '&f=leve').then(function (r) { if (!r.ok) throw new Error('fala'); return r.arrayBuffer(); }).then(abrirAudio).then(encurtar); guarda[id].catch(function () { setTimeout(function () { delete guarda[id]; }, 20000); }); }
   return guarda[id];
 }
 function seguir(m) {
-  if (m !== vezN) return; if (!fila.length) { ocupado = false; tocando = null; volume(); return; }
+  if (m !== vezN) return; if (!fila.length) { ocupado = false; tocando = null; volume(); avisar(null); return; }
   var id = fila.shift(), passou = false, limite = setTimeout(function () { passou = true; seguir(m); }, 2200);
-  baixar(id).then(function (b) { clearTimeout(limite); if (passou || m !== vezN) return; var s = ctx.createBufferSource(); s.buffer = b; s.playbackRate.value = 1.06; s.connect(voz); s.onended = function () { if (tocando === s) seguir(m); }; tocando = s; volume(); s.start(); }, function () { clearTimeout(limite); if (!passou) seguir(m); });
+  baixar(id).then(function (b) { clearTimeout(limite); if (passou || m !== vezN) return; var s = ctx.createBufferSource(); s.buffer = b; s.playbackRate.value = 1.06; s.connect(voz); s.onended = function () { if (tocando === s) seguir(m); }; tocando = s; volume(); s.start(); avisar(id); }, function () { clearTimeout(limite); if (!passou) seguir(m); });
 }
-function calar() { vezN++; fila = []; ocupado = false; var t = tocando; tocando = null; if (t) try { t.stop(); } catch (e) {} if (ctx) volume(); }
+function calar() { if (ocupado) avisar(null); vezN++; fila = []; ocupado = false; var t = tocando; tocando = null; if (t) try { t.stop(); } catch (e) {} if (ctx) volume(); }
 /* leve: só fala se ninguém estiver falando */
-function narrar(ids, leve) { if (!pref.narra || !ctx || (leve && ocupado)) return; calar(); fila = [].concat(ids); ocupado = true; seguir(vezN); }
+var quieto = false;
+function avisar(id) { var f = window.CasoSom && window.CasoSom.aoFalar; if (f) f(id); }
+/* força: a pessoa pediu para ouvir (regras), vale mesmo com o narrador desligado */
+function narrar(ids, leve, forca) { if (((quieto || !pref.narra) && !forca) || !ctx || (leve && ocupado)) return; calar(); fila = [].concat(ids); ocupado = true; seguir(vezN); }
 /* baixa uma por vez, para não faltar na hora (a primeira vez de cada fala é gravada no servidor) */
-function preparar(ids) { var erros = 0; (function um() { if (!ids.length || erros > 2 || !pref.narra || !ctx) return; baixar(ids.shift()).then(um, function () { erros++; um(); }); })(); }
+function preparar(ids) { var erros = 0; (function um() { if (!ids.length || erros > 2 || quieto || !pref.narra || !ctx) return; baixar(ids.shift()).then(um, function () { erros++; um(); }); })(); }
 
-function ligar(k, v) { pref[k] = v; try { localStorage.setItem('cd_det_' + k, v ? '1' : '0'); } catch (e) {} if (k === 'narra' && !v) calar(); if (k === 'musica') trilha(modo); }
-window.CasoSom = { Som: Som, trilha: trilha, narrar: narrar, calar: calar, preparar: preparar, falando: function () { return ocupado; }, pref: pref, ligar: ligar, _montar: montar, _compasso: compasso, _mus: function () { return mus; } };
+/* quietos: só os efeitos. Se a pessoa ligar trilha ou narrador na mão, vale o que ela quis */
+function calmo(v) { if (quieto === v) return; quieto = v; if (v) calar(); trilha(pedido); }
+function ligar(k, v) { if (quieto && v && k !== 'som') { quieto = false; pref.musica = pref.narra = false; } pref[k] = v; try { localStorage.setItem('cd_det_' + k, v ? '1' : '0'); } catch (e) {} if (k === 'narra' && !v) calar(); if (k !== 'som') trilha(pedido); }
+window.CasoSom = { Som: Som, trilha: trilha, narrar: narrar, calar: calar, preparar: preparar, falando: function () { return ocupado; }, calmo: calmo, quieto: function () { return quieto; }, pref: pref, ligar: ligar, _montar: montar, _compasso: compasso, _mus: function () { return mus; } };
 })();
