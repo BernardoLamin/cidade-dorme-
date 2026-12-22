@@ -79,6 +79,21 @@ var Som = {
   carimbo: ef(function (t) { tom(efx, 120, t, 0.22, 'sine', 0.55, 0.004, 45); chiado(efx, t, 0.06, 'lowpass', 900, 0.4); }),
   bom: ef(function (t) { [392, 494, 587, 784, 988].forEach(function (f, i) { n(t, f, i * 0.12, 0.9, 'triangle', 0.12); n(t, f / 2, i * 0.12, 0.6, 'sine', 0.08); }); }),
   mau: ef(function (t) { [294, 277, 262, 196].forEach(function (f, i) { n(t, f, i * 0.2, 0.55, 'triangle', 0.14); n(t, f * 1.19, i * 0.2, 0.5, 'sine', 0.06); }); }),
+  batida: ef(function (t, x) { x = x || 0.5; chiado(efx, t, 0.04, 'bandpass', 1300 + Math.random() * 900, 0.12 + x * 0.3, 2); tom(efx, 170 + Math.random() * 110, t, 0.06, 'triangle', 0.06 + x * 0.2); }),
+  sirene: ef(function (t) { for (var i = 0; i < 4; i++) { tom(efx, 640, t + i * 0.34, 0.18, 'triangle', 0.09, 0.03, 900); tom(efx, 900, t + i * 0.34 + 0.17, 0.18, 'triangle', 0.09, 0.03, 640); } }),
+  carro: ef(function (t) { tom(efx, 62, t, 1.5, 'sawtooth', 0.09, 0.2, 105); chiado(efx, t, 1.5, 'lowpass', 420, 0.16, 0.7, 0.3); }),
+  porta: ef(function (t) { chiado(efx, t, 0.05, 'bandpass', 700, 0.4, 1); tom(efx, 110, t, 0.12, 'sine', 0.35, 0.004, 60); }),
+  cone: ef(function (t) { chiado(efx, t, 0.05, 'bandpass', 1100, 0.2, 1.5); tom(efx, 240, t, 0.08, 'triangle', 0.14, 0.004, 140); }),
+  queda: ef(function (t) { tom(efx, 220, t, 1.1, 'sawtooth', 0.1, 0.01, 32); chiado(efx, t + 0.1, 0.08, 'highpass', 5000, 0.2); chiado(efx, t + 0.34, 0.06, 'highpass', 5000, 0.16); }),
+  liga: ef(function (t) { chiado(efx, t, 0.05, 'highpass', 4500, 0.16); tom(efx, 60, t + 0.1, 0.8, 'sawtooth', 0.06, 0.1, 120); n(t, 660, 0.35, 0.5, 'sine', 0.08); }),
+  vulto: ef(function (t) { tom(efx, 82, t, 1.8, 'sawtooth', 0.07, 0.5); tom(efx, 87, t, 1.8, 'sawtooth', 0.07, 0.5); n(t, 1245, 0.1, 1.2, 'sine', 0.05); n(t, 1175, 0.45, 1.4, 'sine', 0.05); }),
+  luz: ef(function (t) { chiado(efx, t, 0.03, 'highpass', 3000, 0.25); tom(efx, 1800, t, 0.03, 'square', 0.05); }),
+  lanterna: ef(function (t) { chiado(efx, t, 0.025, 'highpass', 2500, 0.3); chiado(efx, t + 0.07, 0.02, 'highpass', 4000, 0.2); }),
+  bip: ef(function (t, x) { tom(efx, 420 + (x || 0) * 700, t, 0.05, 'sine', 0.04 + (x || 0) * 0.07); }),
+  achou: ef(function (t) { [784, 988, 1175, 1568].forEach(function (f, i) { n(t, f, i * 0.07, 0.6, 'triangle', 0.12); }); chiado(efx, t, 0.3, 'highpass', 7000, 0.05, 0.6, 0.1); }),
+  apaga: ef(function (t) { tom(efx, 330, t, 0.35, 'triangle', 0.12, 0.01, 150); }),
+  fone: ef(function (t) { for (var i = 0; i < 2; i++) for (var k = 0; k < 14; k++) { n(t, k % 2 ? 1320 : 1050, i * 1.1 + k * 0.05, 0.06, 'sine', 0.08); } }),
+  sino: ef(function (t) { [[196, 0.22], [392, 0.12], [523, 0.07], [784, 0.05]].forEach(function (x) { tom(efx, x[0], t, 3.2, 'sine', x[1], 0.004); }); }),
   arma: function (a) { if (pref.som && ctx) ARMA[a](ctx.currentTime + 0.01); }
 };
 
