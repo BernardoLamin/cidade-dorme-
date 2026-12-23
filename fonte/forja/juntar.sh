@@ -1,2 +1,2 @@
-# gera detetive-jogo.js (three + regras + telas) a partir de fonte/
-cd /home/claude/forja && npx esbuild ../cidade-dorme-/fonte/inicio.js --bundle --minify --target=es2016 --outfile=../cidade-dorme-/detetive-jogo.js --log-level=warning --charset=utf8 "$@" && ls -la ../cidade-dorme-/detetive-jogo.js | awk '{print $5}' && gzip -c ../cidade-dorme-/detetive-jogo.js | wc -c
+# gera detetive-jogo.js e detetive.css a partir de fonte/ (compatível com TVs de uns anos atrás)
+cd /home/claude/forja && npx esbuild ../cidade-dorme-/fonte/inicio.js --bundle --minify --target=es2016 --outfile=../cidade-dorme-/detetive-jogo.js --log-level=warning --charset=utf8 "$@" && npx esbuild ../cidade-dorme-/fonte/detetive.css --minify --target=chrome63,safari13 --outfile=../cidade-dorme-/detetive.css --log-level=warning --charset=utf8 && ls -la ../cidade-dorme-/detetive-jogo.js ../cidade-dorme-/detetive.css | awk '{print $5,$9}'

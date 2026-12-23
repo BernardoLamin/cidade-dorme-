@@ -13,7 +13,7 @@ with sync_playwright() as p:
             if r=='busca' and g.evaluate("!!(CasoDaCidade.mesa.sala&&CasoDaCidade.mesa.sala.mira)"):
                 g.evaluate("(()=>{const m=CasoDaCidade.mesa,s=m.sala;if(!s||!s.mira)return;const o=s.s.children[s.s.children.length-1].position.clone();o.y+=.1;o.project(m.camS.c);s.mira([(o.x*.5+.5)*m.w,(.5-o.y*.5)*m.h]);})()")
             hr=g.evaluate("CasoDaCidade.jogo&&CasoDaCidade.jogo.S?CasoDaCidade.jogo.S.hora:-1")
-            if hr>=2 and not rec and k%2==0:
+            if hr>=2 and not rec and k%2==0 and g.evaluate('!!(CasoDaCidade.jogo.tipo&&CasoDaCidade.jogo.resp)'):
                 rec=1; e0=g.evaluate("window._ev"); a=g.evaluate("JSON.stringify([CasoDaCidade.partida.hora,CasoDaCidade.partida.vez,CasoDaCidade.partida.J.map(j=>[j.pos,j.mao.join(),j.provas.join()])])"); g.goto(B+'cidade-dorme-/detetive.html?gl=1'); g.wait_for_selector('[data-a=continuar]',timeout=30000); g.click('[data-a=continuar]'); g.evaluate(robo); g.evaluate(AC); g.wait_for_function('CasoDaCidade.jogo&&CasoDaCidade.jogo.S',timeout=60000); d=g.evaluate("JSON.stringify([CasoDaCidade.partida.hora,CasoDaCidade.partida.vez,CasoDaCidade.partida.J.map(j=>[j.pos,j.mao.join(),j.provas.join()])])"); print('  recarga igual:',a==d); ev=dict(e0 or {}); 
                 if a!=d: print(a);print(d)
             g.wait_for_timeout(30)

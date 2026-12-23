@@ -1,6 +1,6 @@
 # O Caso da Cidade: fontes
 
-`detetive-jogo.js` na raiz é gerado a partir desta pasta. Não edite o arquivo gerado.
+`detetive-jogo.js` e `detetive.css` na raiz são gerados a partir desta pasta (`forja/juntar.sh`). Não edite os arquivos gerados.
 
 - `regras.js`: regras, agentes e partida (sem tela, roda no Node)
 - `planta.js`: ruas e lugares da cidade
